@@ -61,13 +61,13 @@ auch der pre-commit-Hook den vorgemerkten Stand. Der Hook verlinkt `.venv` und
 laden, stehen mit Grund in `KNOWN_SKILL_NAMES`.
 
 `make install` installiert die Arbeitskopie editierbar mit pipx
-(`pipx install --force --editable`, Rezept aus makefile-conventions); die Befehle des Pakets zeigen
+(`pipx install --force --quiet --editable`, Rezept aus makefile-conventions; Meldungen von pipx nur im Fehlerfall); die Befehle des Pakets zeigen
 danach auf `src/`. Es läuft nur im Hauptcheckout; in einem Worktree bricht es ab und nennt den
 Befehl mit dem Pfad des Hauptcheckouts, denn pipx merkt sich den Ordner. Danach legt es mit `clitheme install` fehlende
 CLI-Theme-Dateien an, aus denen `cli.lib.sh` von CLITheme das Theme nimmt; vorhandene
 bleiben unverändert. Scheitert `clitheme install`, scheitert auch `make install`. Nach einem Update erneut aufrufen, denn neue Befehle legt
 pipx nur beim Installieren an. `make uninstall` entfernt das Paket wieder
-(`pipx uninstall`); die CLI-Themes bleiben. `test/_testMakeInstall.sh` prüft beide
+(`pipx uninstall --quiet`); die CLI-Themes bleiben. `test/_testMakeInstall.sh` prüft beide
 Targets mit einem nachgebauten pipx in einer Kopie als Hauptcheckout samt verknüpftem Worktree, `require-tools` mit einem devtools,
 dessen Prüfung scheitert (einmal `make setup`, dann erneut prüfen), und die
 Zeilenbreite von `make help`.

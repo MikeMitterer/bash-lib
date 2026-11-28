@@ -25,8 +25,8 @@ work="$(mktemp -d)"
 cleanup() { command rm -rf -- "${work}"; }
 trap cleanup EXIT
 
-# Nachgebautes pipx: schreibt seine Argumente zeilenweise, scheitert mit FAKE_FAIL (Meldung
-# auf stderr wie das echte).
+# Nachgebautes pipx: schreibt seine Argumente zeilenweise, scheitert mit FAKE_FAIL. Wie das echte
+# (1.19) meldet es Fortschritt und Ergebnis auf stderr, mit --quiet nichts; Fehler stehen immer da.
 mkdir -p "${work}/bin"
 cat > "${work}/bin/pipx" <<'EOF'
 #!/usr/bin/env bash
@@ -34,7 +34,7 @@ cat > "${work}/bin/pipx" <<'EOF'
 if [[ $1 == list ]]; then printf '%s\n' "${FAKE_LIST:-}"; exit 0; fi
 printf '%s\n' "$@" > "${FAKE_LOG}"
 [[ -z ${FAKE_FAIL:-} ]] || { echo "pipx kaputt" >&2; exit 1; }
-echo "  These apps are now available"
+[[ " $* " == *" --quiet "* ]] || { echo "creating virtual environment..."; echo "done! These apps are now available"; } >&2
 EOF
 chmod +x "${work}/bin/pipx"
 
@@ -81,9 +81,10 @@ echo
 
 runInstall "${work}/bin:${BASE_PATH}"
 assertEquals "0" "${status}" "pipx vorhanden: Exit 0"
-assertEquals $'install\n--force\n--editable\n'"${main}" "$(cat "${work}/log")" "pipx install --force --editable mit dem Pfad der Arbeitskopie"
+assertEquals $'install\n--force\n--quiet\n--editable\n'"${main}" "$(cat "${work}/log")" "pipx install --force --quiet --editable mit dem Pfad der Arbeitskopie"
 assertContains "✓ bashlib bashlib-path aus ${main}" "${output}" "Statuszeile nennt Befehle und Arbeitskopie"
-assertNotContains "These apps" "${output}" "keine rohe pipx-Ausgabe"
+assertNotContains "These apps" "${output}" "keine Meldungen von pipx, auch nicht von stderr"
+assertNotContains "creating virtual environment" "${output}" "kein Fortschritt von pipx"
 
 runInstall "${work}/bin:${BASE_PATH}" FAKE_FAIL=1
 assertEquals "1" "$(( status != 0 ))" "pipx scheitert: Exit ungleich 0"
@@ -126,13 +127,20 @@ assertEquals "" "$(git -C "${main}" config core.hooksPath)" "kalter Worktree, ma
 : > "${work}/log"
 output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib 0.15.0" \
     make --no-print-directory -C "${main}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
-assertEquals $'uninstall\nmmit-bashlib' "$(cat "${work}/log")" "make uninstall: pipx uninstall mmit-bashlib"
+assertEquals $'uninstall\n--quiet\nmmit-bashlib' "$(cat "${work}/log")" "make uninstall: pipx uninstall --quiet mmit-bashlib"
+assertNotContains "These apps" "${output}" "make uninstall: keine Meldungen von pipx"
 assertContains "✓ mmit-bashlib entfernt" "${output}" "make uninstall: Statuszeile"
 : > "${work}/log"
 output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib-andere 1.0" \
     make --no-print-directory -C "${main}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
 assertEquals "" "$(cat "${work}/log")" "make uninstall, nicht installiert: kein pipx uninstall"
 assertContains "– mmit-bashlib nicht installiert" "${output}" "make uninstall, nicht installiert: Statuszeile"
+rc=0
+output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib 0.15.0" FAKE_FAIL=1 \
+    make --no-print-directory -C "${main}" uninstall 2>&1)" || rc=$?
+assertEquals "1" "$(( rc != 0 ))" "make uninstall, pipx scheitert: Exit ungleich 0"
+assertContains "pipx kaputt" "${output}" "make uninstall, pipx scheitert: Meldung von pipx trotz --quiet"
+assertNotContains "entfernt" "${output}" "make uninstall, pipx scheitert: keine Erfolgszeile"
 
 # Ohne den Starter devtools: require-tools nennt seinen Installationsbefehl, info verweist
 # darauf, hints läuft ohne rohe Fehler.
