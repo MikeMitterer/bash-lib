@@ -49,13 +49,12 @@ Aufteilung.
 ```mermaid
 flowchart LR
     M[Makefile] --> ML[make.lib.sh von CLITheme]
+    ML --> C[cli.lib.sh von CLITheme]
     M --> V[version.lib.sh]
     S[Skripte] --> T[tools.lib.sh]
-    ML --> T
-    ML --> CT[clitheme.lib.sh]
-    T --> CT
+    T --> CT[clitheme.lib.sh]
     T --> P[colors.lib.sh]
-    CT --> C[cli.lib.sh von CLITheme]
+    CT --> C
 ```
 
 | Ort | Gehört dorthin |
@@ -154,7 +153,6 @@ ihre Zeile im README. Das ist eine Konvention; kein Werkzeug prüft es.
 | Ausnahme | Grund steht in |
 |---|---|
 | `make tag-*` zeigt nur stderr von `changelog --commit` | Kommentar am Rezept im `Makefile` |
-| `clitheme install` in `make install` scheitert nie | Kommentar am Target `install` im `Makefile` |
 | `make test-package` ist nicht Teil von `make check` | Kommentar am Target im `Makefile` |
 | `# shellcheck disable=…` | Begründung an der jeweiligen Stelle |
 

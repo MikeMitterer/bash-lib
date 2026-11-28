@@ -168,8 +168,27 @@ echo
 
 folder="${work}/it's \$(uname)"
 mkdir -p "${folder}"
+# Das Beispiel zeigt nur die Ausgaberezepte; davor ein Kopf wie der Standard-Header von
+# makefile-conventions (Werte von außen nur über die Umgebung, geerbte unausgewertet)
+cat > "${folder}/Makefile" <<'EOF'
+SHELL := bash
+WORKSPACE    := $(CURDIR)
+WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
+PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
+ifndef CLI_LIBS
+CLI_LIBS := $(shell clilib-path 2>/dev/null)
+else
+override CLI_LIBS := $(value CLI_LIBS)
+endif
+ifndef CLITHEME_EXPORT
+CLITHEME_EXPORT := $(shell clitheme export --bash 2>/dev/null)
+else
+override CLITHEME_EXPORT := $(value CLITHEME_EXPORT)
+endif
+export WORKSPACE_SQ PROJECT_NAME CLI_LIBS CLITHEME_EXPORT
+EOF
 awk '/^```makefile$/ { block = ""; inside = 1; next } inside && /^```$/ { inside = 0; if (block ~ /showMakeTargets/) print block; next } inside { block = block $0 "\n" }' \
-    "${ROOT}/README.md" > "${folder}/Makefile"
+    "${ROOT}/README.md" >> "${folder}/Makefile"
 assertContains "showMakeTargets" "$(cat "${folder}/Makefile")" "Beispiel aus der Doku gefunden"
 rc=0
 help="$(env XDG_CONFIG_HOME="${work}/config" BASH_LIBS="${ROOT}/src" make -s -C "${folder}" help 2>"${work}/err")" || rc=$?

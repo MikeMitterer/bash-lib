@@ -178,23 +178,13 @@ nicht mehr.** `make help`, `make info` und `make hints` geben über
 (`showMakeTargets`, `printThemeHeading`, `printThemeValue`); beschrieben sind
 sie im README von CLITheme. Von BashLib kommen nur die Daten, etwa die Version
 im Kopf der Hilfe über `readProjectVersion` aus `version.lib.sh`. Eine
-Rezeptzeile ergibt eine Ausgabezeile:
+Rezeptzeile ergibt eine Ausgabezeile. Das Beispiel zeigt nur die Ausgaberezepte;
+den Kopf des Makefiles (`BASH_LIBS`, `CLI_LIBS`, `CLITHEME_EXPORT`, geerbte Werte
+unausgewertet übernommen) liefert der Standard-Header aus makefile-conventions:
 
 ```makefile
-SHELL := bash
-
-WORKSPACE    := $(CURDIR)
-WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
-PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
-# Bash libraries of CLITheme (clilib-path) and the theme, once for all recipe lines
-ifndef CLI_LIBS
-CLI_LIBS := $(shell clilib-path 2>/dev/null)
-endif
-ifndef CLITHEME_EXPORT
-CLITHEME_EXPORT := $(shell clitheme export --bash 2>/dev/null)
-endif
-# Values from outside reach recipes only through the environment ("$${VAR}")
-export WORKSPACE_SQ PROJECT_NAME CLI_LIBS CLITHEME_EXPORT
+# Header: the standard header of makefile-conventions (SHELL, WORKSPACE_SQ, PROJECT_NAME,
+# BASH_LIBS, CLI_LIBS, CLITHEME_EXPORT); only the output recipes follow here
 export HELP_FILES = $(value MAKEFILE_LIST)
 
 # make.lib.sh of CLITheme in every recipe line of these targets; Bash expands

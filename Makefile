@@ -177,15 +177,25 @@ require-tools:
 ##@ Setup
 
 # Installiert diese Arbeitskopie editierbar mit pipx: die Befehle aus script-files (bin/) zeigen
-# danach auf src/ dieses Checkouts. Die Meldungen von pipx stehen nur bei einem Fehler da. BashLib hat keine Abhängigkeiten aus Git und braucht darum
-# kein devtools exec. Danach legt clitheme install fehlende Theme-Dateien für den User an und
-# nennt sie; vorhandene bleiben.
+# danach auf src/ dieses Checkouts. Die Meldungen von pipx stehen nur bei einem Fehler da. BashLib
+# hat keine Abhängigkeiten aus Git und braucht darum kein devtools exec. Danach legt clitheme
+# install fehlende Theme-Dateien für den User an und nennt sie; vorhandene bleiben.
 .PHONY: install
-install: require-cli-libs ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
+install: require-main-checkout require-cli-libs ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
 	@source "$${BASH_LIBS}/apps.lib.sh" && requireCommand pipx "https://pipx.pypa.io"
 	@pipx install --force --editable "$${WORKSPACE}" >/dev/null
 	@source "$${CLI_LIBS}/cli.lib.sh" && printThemeStatus "✓" "$(PACKAGE_CMDS) aus $${WORKSPACE}" OK
 	@clitheme install
+
+# Ohne `##`: install nur im Hauptcheckout (makefile-conventions, install und uninstall). pipx merkt
+# sich den Ordner, ein Worktree verschwindet nach dem Aufräumen; dort steht der Befehl für den
+# Hauptcheckout da. Vor require-cli-libs, damit ein Worktree nicht erst make setup startet.
+.PHONY: require-main-checkout
+require-main-checkout:
+	@main=$$(git rev-parse --path-format=absolute --git-common-dir); \
+	if [[ "$$(git rev-parse --path-format=absolute --git-dir)" != "$$main" ]]; then \
+		echo "  ✗ make install nur im Hauptcheckout, nicht in einem Worktree:" >&2; \
+		printf '    make -C %q install\n' "$${main%/.git}" >&2; exit 1; fi
 
 # Gegenstück zu install: entfernt das Paket aus pyproject.toml mit pipx; ist es nicht installiert,
 # sagt es das. Die CLI-Themes bleiben; sie gehören clitheme und anderen Werkzeugen.

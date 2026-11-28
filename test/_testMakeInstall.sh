@@ -44,12 +44,33 @@ chmod +x "${work}/bin/pipx"
 BASE_PATH="$(isolatedPath "${work}/base-bin" "pipx devtools" bash make git)" || exit 1
 requireMissing "${ROOT}/.tools/bin:${BASE_PATH}" pipx devtools
 
+# make install nur im Hauptcheckout; dieser Checkout kann ein Worktree sein. Darum eine Kopie als
+# eigenes Repository (Makefile, Werkzeug-Tags, pyproject.toml, src dieses Checkouts), CLITheme in
+# ihrem .tools/bin wie nach make setup, und daneben ein verknüpfter Worktree.
+realClilib="$(command -v clilib-path)" && realClitheme="$(command -v clitheme)" \
+    || { echo "clilib-path oder clitheme fehlt: make setup" >&2; exit 1; }
+main="${work}/main"
+mkdir -p "${main}/.tools/bin"
+cp "${ROOT}/Makefile" "${ROOT}/.dev-tools.conf.sh" "${ROOT}/pyproject.toml" "${main}/"
+ln -s "${ROOT}/src" "${main}/src"
+ln -s "${realClilib}" "${main}/.tools/bin/clilib-path"
+ln -s "${realClitheme}" "${main}/.tools/bin/clitheme"
+printf '.tools/\n' > "${main}/.gitignore"
+# Eigene Git-Konfiguration der Nutzer (Signieren, Hooks) bleibt draußen
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git -C "${main}" init -q
+git -C "${main}" add -A
+git -C "${main}" -c user.name=Test -c user.email=test@example.invalid commit -q -m init
+git -C "${main}" worktree add -q "${work}/linked"
+main="$(cd "${main}" && pwd -P)"
+
 # Setzt output (ohne Farbcodes) und status. $1 PATH, weitere Argumente: Umgebung für make
+# (INSTALL_DIR: anderer Checkout als die Kopie)
 runInstall() {
     local path="$1"; shift
     : > "${work}/log"
     output="$(env -i HOME="${work}" PATH="${path}" FAKE_LOG="${work}/log" "$@" \
-        make --no-print-directory -C "${ROOT}" install 2>&1)"
+        make --no-print-directory -C "${INSTALL_DIR:-${main}}" install 2>&1)"
     status=$?
     output="$(printf '%s' "${output}" | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
 }
@@ -60,8 +81,8 @@ echo
 
 runInstall "${work}/bin:${BASE_PATH}"
 assertEquals "0" "${status}" "pipx vorhanden: Exit 0"
-assertEquals $'install\n--force\n--editable\n'"${ROOT}" "$(cat "${work}/log")" "pipx install --force --editable mit dem Pfad der Arbeitskopie"
-assertContains "✓ bashlib bashlib-path aus ${ROOT}" "${output}" "Statuszeile nennt Befehle und Arbeitskopie"
+assertEquals $'install\n--force\n--editable\n'"${main}" "$(cat "${work}/log")" "pipx install --force --editable mit dem Pfad der Arbeitskopie"
+assertContains "✓ bashlib bashlib-path aus ${main}" "${output}" "Statuszeile nennt Befehle und Arbeitskopie"
 assertNotContains "These apps" "${output}" "keine rohe pipx-Ausgabe"
 
 runInstall "${work}/bin:${BASE_PATH}" FAKE_FAIL=1
@@ -75,15 +96,21 @@ assertContains "✗ pipx fehlt" "${output}" "pipx fehlt: Meldung"
 assertContains "https://pipx.pypa.io" "${output}" "pipx fehlt: Installationsweg"
 assertEquals "" "$(cat "${work}/log")" "pipx fehlt: kein Aufruf"
 
+INSTALL_DIR="${work}/linked" runInstall "${work}/bin:${BASE_PATH}"
+assertEquals "1" "$(( status != 0 ))" "im Worktree: Exit ungleich 0"
+assertContains "✗ make install nur im Hauptcheckout, nicht in einem Worktree:" "${output}" "im Worktree: Meldung"
+assertContains "make -C ${main} install" "${output}" "im Worktree: Befehl für den Hauptcheckout"
+assertEquals "" "$(cat "${work}/log")" "im Worktree: kein pipx install"
+
 # make uninstall: entfernt das Paket aus pyproject.toml dieser Arbeitskopie
 : > "${work}/log"
 output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib 0.15.0" \
-    make --no-print-directory -C "${ROOT}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
+    make --no-print-directory -C "${main}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
 assertEquals $'uninstall\nmmit-bashlib' "$(cat "${work}/log")" "make uninstall: pipx uninstall mmit-bashlib"
 assertContains "✓ mmit-bashlib entfernt" "${output}" "make uninstall: Statuszeile"
 : > "${work}/log"
 output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib-andere 1.0" \
-    make --no-print-directory -C "${ROOT}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
+    make --no-print-directory -C "${main}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
 assertEquals "" "$(cat "${work}/log")" "make uninstall, nicht installiert: kein pipx uninstall"
 assertContains "– mmit-bashlib nicht installiert" "${output}" "make uninstall, nicht installiert: Statuszeile"
 

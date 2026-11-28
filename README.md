@@ -176,23 +176,13 @@ instead of aborting.
 (`showMakeTargets`, `printThemeHeading`, `printThemeValue`), described in the
 CLITheme README. BashLib only supplies the data, for example the version in
 the header of the help through `readProjectVersion` from `version.lib.sh`. One
-recipe line prints one output line:
+recipe line prints one output line. The example shows only the output recipes; the
+header of the Makefile (`BASH_LIBS`, `CLI_LIBS`, `CLITHEME_EXPORT`, inherited values
+taken over unevaluated) is the standard header of makefile-conventions:
 
 ```makefile
-SHELL := bash
-
-WORKSPACE    := $(CURDIR)
-WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
-PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
-# Bash libraries of CLITheme (clilib-path) and the theme, once for all recipe lines
-ifndef CLI_LIBS
-CLI_LIBS := $(shell clilib-path 2>/dev/null)
-endif
-ifndef CLITHEME_EXPORT
-CLITHEME_EXPORT := $(shell clitheme export --bash 2>/dev/null)
-endif
-# Values from outside reach recipes only through the environment ("$${VAR}")
-export WORKSPACE_SQ PROJECT_NAME CLI_LIBS CLITHEME_EXPORT
+# Header: the standard header of makefile-conventions (SHELL, WORKSPACE_SQ, PROJECT_NAME,
+# BASH_LIBS, CLI_LIBS, CLITHEME_EXPORT); only the output recipes follow here
 export HELP_FILES = $(value MAKEFILE_LIST)
 
 # make.lib.sh of CLITheme in every recipe line of these targets; Bash expands
