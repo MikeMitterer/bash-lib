@@ -33,10 +33,18 @@ libraries it needs itself through the variable `BASH_LIBS`.
 - **Bash 5.** The libraries require Bash 5; current Linux LTS releases ship
   5.2 or 5.3. macOS ships only 3.2 as `/bin/bash`; a current Bash comes with
   `brew install bash`. Scripts start with `#!/usr/bin/env bash` so that the
-  Bash from the `PATH` runs. Under an older Bash, `cli.lib.sh` (and with it
-  `tools.lib.sh`) stops right away: it prints `✗ Bash 5 nötig, läuft mit Bash
+  Bash from the `PATH` runs. Under an older Bash, `tools.lib.sh` (through
+  `cli.lib.sh` from CLITheme) stops right away: it prints `✗ Bash 5 nötig, läuft mit Bash
   <Version>` and `brew install bash` on stderr and exits with code 1, even
   when sourced.
+- **CLITheme 0.14.0 or later.** Output in the CLI theme (`printTheme…`,
+  `usageLine`) comes from `cli.lib.sh` of
+  [CLITheme](https://github.com/MikeMitterer/python-clitheme); BashLib has no
+  copy of its own. It is found through `CLI_LIBS` or the command
+  `clilib-path`. If neither is there, `tools.lib.sh`, `apps.lib.sh`,
+  `make.lib.sh` and `clitheme.lib.sh` stop when sourced with
+  `✗ CLITheme fehlt` and the install command:
+  `pipx install git+https://github.com/MikeMitterer/python-clitheme.git`.
 - **`BASH_LIBS`** points to the `src` directory of this repository (see
   [Installation](#installation)). Without the variable no library finds its
   dependencies.
@@ -127,8 +135,8 @@ printThemeRow "-h | --help" "Show help"
 printThemeStatus "✓" "Done" SUCCESS
 ```
 
-`tools.lib.sh` brings `cli.lib.sh` (output in the CLI theme), `colors.lib.sh`,
-`apps.lib.sh`, `dtime.lib.sh` and `version.lib.sh` along; for most scripts this one line is enough. Makefile recipes load `make.lib.sh` themselves; it brings only `cli.lib.sh` and `version.lib.sh` along, not `tools.lib.sh`, because `BASH_ENV` loads it into every recipe line. Recipes that need other helpers load `tools.lib.sh` or the library in question themselves. This is a breaking change: scripts that used to get `showProjectVersion` or `showReleaseTags` through `tools.lib.sh` load `make.lib.sh` themselves (listed in the CHANGELOG under “Inkompatible Änderungen”). The guard
+`tools.lib.sh` brings output in the CLI theme (`clitheme.lib.sh`, which loads `cli.lib.sh` from CLITheme), `colors.lib.sh`,
+`apps.lib.sh`, `dtime.lib.sh` and `version.lib.sh` along; for most scripts this one line is enough. Makefile recipes load `make.lib.sh` themselves; it brings only the output, `colors.lib.sh` and `version.lib.sh` along, not `tools.lib.sh`, because `BASH_ENV` loads it into every recipe line. Recipes that need other helpers load `tools.lib.sh` or the library in question themselves. This is a breaking change: scripts that used to get `showProjectVersion` or `showReleaseTags` through `tools.lib.sh` load `make.lib.sh` themselves (listed in the CHANGELOG under “Inkompatible Änderungen”). The guard
 line of each library is in its file header under “Einbinden”.
 
 **A script that should also run without BashLib** checks, as above, whether
@@ -141,11 +149,11 @@ instead of aborting.
 
 | Library | Content | Loads |
 |---|---|---|
-| `tools.lib.sh` | General helpers (`trim`, `repeat`, `scriptToDoc`, `logFileStatus`, `showModuleLinks`); loads the libraries on the right | cli, apps, dtime, version |
-| `cli.lib.sh` | Output in the CLI theme: theme from clitheme, `printThemeHeading`, `printThemeRow`, `printThemeValue`, `printThemeOption`, `printThemeExample`, `printThemeHint`, `printThemeStatus`, `usageLine`, `showMenu` | colors |
+| `tools.lib.sh` | General helpers (`trim`, `repeat`, `scriptToDoc`, `logFileStatus`, `showModuleLinks`); loads the libraries on the right | clitheme, colors, apps, dtime, version |
+| `clitheme.lib.sh` | Loads output in the CLI theme from `cli.lib.sh` of CLITheme (`printThemeHeading`, `printThemeRow`, `printThemeValue`, `printThemeHint`, `printThemeStatus`, `usageLine` …); stops with the install command without CLITheme | `cli.lib.sh` from CLITheme |
 | `colors.lib.sh` | Fixed ANSI color palette (`RED`, `GREEN`, `NC` …) | – |
-| `make.lib.sh` | Help and hints for Makefiles in the CLI theme (`printMakeHeading`, `printMakeValue`, `showMakeHeader`, `showMakeTargets`), setup for test targets on demand (`requireMakeSetup`), editable install with pipx and removal (`installEditablePackage`, `uninstallPackage`), version and release tags (`showProjectVersion`, `showReleaseTags`) | cli, version |
-| `apps.lib.sh` | Paths of the tools used, `checkIfToolIsAvailable`, missing command with hint (`requireCommand`) | logging, os, cli |
+| `make.lib.sh` | Help and hints for Makefiles in the CLI theme (`printMakeHeading`, `printMakeValue`, `showMakeHeader`, `showMakeTargets`), setup for test targets on demand (`requireMakeSetup`), editable install with pipx and removal (`installEditablePackage`, `uninstallPackage`), version and release tags (`showProjectVersion`, `showReleaseTags`) | clitheme, colors, version |
+| `apps.lib.sh` | Paths of the tools used, `checkIfToolIsAvailable`, missing command with hint (`requireCommand`) | logging, os, clitheme, colors |
 | `logging.lib.sh` | Logging for scripts | – |
 | `os.lib.sh` | Detect the operating system | – |
 | `dtime.lib.sh` | Date and time | os |
@@ -254,7 +262,7 @@ The output helpers take colors and spacing from
 [CLITheme](https://github.com/MikeMitterer/python-clitheme) (`clitheme export`),
 like Python tools and Makefiles; only CLITheme reads the theme file.
 `CLI_THEME` selects the theme (default `classic`); `clitheme install` creates
-the templates. Without clitheme or a theme file there are no colors, nor with
+the templates. Without a theme file there are no colors, nor with
 `NO_COLOR`, in pipes or with `TERM=dumb`. Roles, spacing and fallback behavior
 are described in [docs/themes.md](docs/themes.md). The theme exists since
 BashLib 0.4.0; older releases have the built-in themes with `MAKE_THEME`.

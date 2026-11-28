@@ -89,10 +89,9 @@ und Pfade, die BashLib ausführt, werden nicht geprüft.
 | `MSG` bei `make tag-*` | `Makefile`: `override MSG` vor dem ersten `$(shell …)` (sonst wertet Make den Wert beim Einlesen aus), im Rezept als Umgebungsvariable | `test/_testMakeTag.sh` |
 | Checkout-Pfad, auch mit `'` und `$(…)` | `Makefile`: `WORKSPACE_SQ`, `BASH_ENV` über `BASH_LIBS` | `test/_testMake.sh` |
 | Release-Tag aus `repo-info` | `Makefile`, Target `hints` | `test/_testMakeHints.sh` |
-| Werte aus `clitheme export --bash` | `themeImport` in `cli.lib.sh`, ohne `eval`: gesetzt werden nur die Namen aus `THEME_EXPORTED` sowie `THEME_NAME`, `THEME_SOURCE`, `THEME_ORIGIN` und `THEME_NOTICE`, andere bleiben ungesetzt; Farben nur als SGR-Folge | `test/_testTheme.sh` |
-| `CLITHEME_EXPORT` aus der Umgebung (einmal je make-Lauf) | `themeImport` in `cli.lib.sh`, dieselbe Prüfung; passt etwas nicht, ruft `themeLoad` clitheme selbst auf | `test/_testTheme.sh`, `test/_testMake.sh` |
-| Hinweistext für `requireCommand` | `requireCommand` in `apps.lib.sh`, über `themeEscape` aus `cli.lib.sh` | `test/_testHelpers.sh` |
-| Metavariablen in Hilfetexten | `printThemeOption` in `cli.lib.sh` | `test/_testHelpFormat.sh` |
+| Werte aus `clitheme export --bash` und `CLITHEME_EXPORT` | `themeImport` in `cli.lib.sh` von CLITheme, ohne `eval`; Prüfung und Test liegen in CLITheme | CLITheme (`tests/test_cli_lib.py`) |
+| Hinweistext für `requireCommand` | `requireCommand` in `apps.lib.sh`, über die Helfer aus `cli.lib.sh` von CLITheme: Werte erscheinen wörtlich | `test/_testHelpers.sh` |
+| `CLI_LIBS` aus der Umgebung | `clitheme.lib.sh` bindet `${CLI_LIBS}/cli.lib.sh` ein, sonst den Ordner von `clilib-path` aus dem `PATH`: Wer diese Werte setzt, bestimmt den Code, der dabei läuft (wie bei `BASH_LIBS`) | `test/_testLibLayout.sh` (Fall ohne CLITheme) |
 | Befehlsnamen aus `pyproject.toml` | `readPackageCommands` in `version.lib.sh`, ungültige Namen fallen weg | `test/_testHelpers.sh` |
 
 Der Befehl `bashlib` (`bin/bashlib`) gibt Werte aus den Paket-Metadaten, aus
@@ -120,7 +119,7 @@ einen Test abgesichert.
 |---|---|---|
 | Werkzeuge einrichten und prüfen | `DEV_TOOLS` im `Makefile`, genutzt von `setup`, `require-tools`, `info` und `build`; `devtools tstamp` beim Einlesen des Makefiles, also bei jedem `make`-Aufruf | Der einmal je Rechner installierte Starter `devtools` läuft ohne die Git-Variablen eines Hooks; verlangt `DEVTOOLS_TAG` in `.dev-tools.conf.sh` einen anderen Stand, lädt er diesen und gibt an ihn weiter. Ein Tag ist kein fester Commit |
 | `make docs-check` | `SKILLS` in `.docs-check.conf.sh` | `docs-check` startet `bin/bashlib --skill` des Checkouts und `--help` der Befehle und lädt jede genannte `*.lib.sh` in einer eigenen Bash, mit denselben Rechten wie die Config |
-| ProjectTools, CLITheme | `.dev-tools.conf.sh` | `make setup` installiert sie mit `devtools --project install` am dortigen Tag nach `.tools/` des Checkouts, mit rechnerlokaler Zuordnung aus den lokalen Repos, sonst von GitHub; `.tools/bin` steht im Makefile vorn im `PATH`. `THEME_CLITHEME_INSTALL` in `cli.lib.sh` nennt nur den Befehl |
+| ProjectTools, CLITheme | `.dev-tools.conf.sh` | `make setup` installiert sie mit `devtools --project install` am dortigen Tag nach `.tools/` des Checkouts, mit rechnerlokaler Zuordnung aus den lokalen Repos, sonst von GitHub; `.tools/bin` steht im Makefile vorn im `PATH`; `CLI_LIBS` kommt im Makefile aus `.tools/bin/clilib-path`. `CLITHEME_INSTALL` in `clitheme.lib.sh` nennt nur den Befehl |
 | `make build`, `make build-check` | `Makefile`, `scripts/build-check.sh` | `build` holt die Build-Abhängigkeiten aus dem Paketindex; `build-check` installiert das Wheel mit pipx in ein temporäres `PIPX_HOME`, GitHub ist dabei auf eine ungültige Adresse umgelenkt |
 | `make install` | `installEditablePackage` und `installCliThemes` in `make.lib.sh` | `pipx install -e --force` mit dem eigenen Checkout; Fehler werden gemeldet (`test/_testMakeInstall.sh`). Danach legt `clitheme install` fehlende Theme-Dateien im Config-Ordner des Users an (`test/_testSetup.sh`) |
 | venv anlegen | `ensurePythonVenv` in `python.lib.sh` | `pip install` mit den Argumenten des Aufrufers; Fehler werden gemeldet (`test/_testPython.sh`) |
@@ -132,7 +131,7 @@ einen Test abgesichert.
 
 | Befehl | Stelle | Über eine Shell | Exit-Code |
 |---|---|---|---|
-| `clitheme export --bash` | `themeLoad` in `cli.lib.sh`; mit der Konvention aus `make.lib.sh` einmal je make-Lauf im `Makefile` | kein `eval`: `themeImport` liest die Zuweisungen selbst; `test/_testTheme.sh` prüft das mit dem echten clitheme | geprüft; bei Fehler oder unpassender Ausgabe ohne Farben und ein Hinweis |
+| `clitheme export --bash` | `themeLoad` in `cli.lib.sh` von CLITheme; einmal je make-Lauf im `Makefile` (`CLITHEME_EXPORT` aus `.tools/bin/clitheme`) | kein `eval`: `themeImport` liest die Zuweisungen selbst; geprüft in CLITheme | geprüft; bei Fehler oder unpassender Ausgabe ohne Farben und ein Hinweis |
 | `docker-machine env` | `docker.lib.sh` | Ausgabe läuft durch `eval`, ohne Anführungszeichen | nicht geprüft |
 | `tag-version`, `changelog`, `docs-check`, `repo-status`, `repo-info` | Rezepte im `Makefile` | Rezeptzeile von Make | Make bricht beim ersten Fehler ab; `require-tools` prüft ProjectTools vorher und ruft bei Bedarf einmal `make setup` auf |
 | `docker`, `aws` | `docker.lib.sh` | direkt, ECR-Login als Pipe | nicht geprüft, außer das aufrufende Skript setzt `set -e` |

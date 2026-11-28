@@ -33,7 +33,7 @@ und doppelten Code gibt es kein Werkzeug; das bewertet der Reviewer (Guard `dry`
 | Doku gegen das Projekt | `.docs-check.conf.sh`: `DOCS`, `FORBIDDEN`, `MAX_ALERTS`, `TRANSLATIONS` | Probleme ja, Hinweise nein |
 | ShellCheck ohne Meldung | `FILES` in `test/_testShellcheck.sh` | ja; ohne installiertes `shellcheck` übersprungen |
 | Breite von `make help` | `test/_testMakeInstall.sh` | ja |
-| Bash-Mindestversion | `src/cli.lib.sh`, `test/_testBashVersion.sh` | ja |
+| Bash-Mindestversion | `cli.lib.sh` von CLITheme (über `src/clitheme.lib.sh`), `test/_testBashVersion.sh` | ja |
 | Bash-Tests | `test/testAll.sh` startet alle `test/_test*.sh` | ja |
 
 `FILES` umfasst nicht alle Bibliotheken. Was fehlt, etwa `docker.lib.sh`, ist
@@ -51,13 +51,15 @@ flowchart LR
     M[Makefile] --> ML[make.lib.sh]
     S[Skripte] --> T[tools.lib.sh]
     ML --> T
-    T --> C[cli.lib.sh]
-    C --> P[colors.lib.sh]
+    ML --> CT[clitheme.lib.sh]
+    T --> CT
+    T --> P[colors.lib.sh]
+    CT --> C[cli.lib.sh von CLITheme]
 ```
 
 | Ort | Gehört dorthin |
 |---|---|
-| `cli.lib.sh` | Ausgabe im CLI-Theme |
+| `clitheme.lib.sh` | bindet die Ausgabe im CLI-Theme aus `cli.lib.sh` von CLITheme ein; nur dort steht die Meldung, wenn CLITheme fehlt |
 | `colors.lib.sh` | feste Farbpalette |
 | `tools.lib.sh` | Allzweck-Helfer; lädt die Grundbibliotheken |
 | `make.lib.sh` | Hilfe, Hinweise und Installation für Makefiles |
@@ -82,7 +84,7 @@ Bibliothek aussieht, steht in [Neue Bibliothek](development.md#neue-bibliothek).
 | Zweck, Wirkung und Anlass eines Befehls für `bashlib` und `bashlib --skill` | Block „Für Agenten (bashlib --skill)“ im Kopf seines Skripts unter `bin/` | `test/_testBashlibCommand.sh` |
 | Beschreibung einer Bibliothek für `bashlib --skill` | Block „Für Agenten (bashlib --skill)“ im Kopf der `*.lib.sh` | `test/_testBashlibCommand.sh` |
 | Ablauf und Prüfung beim Taggen | `tag-version` (ProjectTools) | `test/_testMakeTag.sh` prüft das Rezept |
-| Farben und Abstände der Theme-Helfer | CLITheme | `test/_testTheme.sh` |
+| Farben, Abstände und Theme-Helfer (`cli.lib.sh`) | CLITheme | Tests in CLITheme; `test/_testLibLayout.sh` prüft das Einbinden |
 | Changelog | `changelog` (ProjectTools) aus Tags und Commits | Konvention |
 
 [↑ Übersicht](#übersicht)
@@ -95,8 +97,7 @@ Es gilt die Regel `schlanke-tests`. Für BashLib heißt das:
   temporären Ordner geprüft (`test/_testVersionPush.sh`, `test/_testMakeTag.sh`).
 - **Nachbau nur, wo der echte Ablauf nicht geht:** Ein nachgebautes `pipx` deckt
   Installationsfehler ab (`test/_testMakeInstall.sh`), ein nachgebauter Starter
-  `devtools` die Einrichtung (`test/_testSetup.sh`),
-  `false` an der Stelle von clitheme einen scheiternden Export (`test/_testTheme.sh`).
+  `devtools` die Einrichtung (`test/_testSetup.sh`).
 - **Fehlendes Werkzeug nachstellen:** Der PATH ist ein eigener Ordner aus
   `isolatedPath` (`test/isolated-path.sh`), ohne das Werkzeug, wo immer es installiert
   ist (`pipx` liegt unter Homebrew neben `bash`, unter Debian in `/usr/bin`).

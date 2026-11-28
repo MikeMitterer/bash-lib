@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------------------
-# _testBashVersion.sh — cli.lib.sh bricht unter Bash < 5 mit Meldung ab
+# _testBashVersion.sh — tools.lib.sh bricht unter Bash < 5 mit Meldung ab
 #
-# BashLib setzt Bash 5 voraus. Unter einer älteren Bash (macOS: /bin/bash 3.2)
-# steht „✗ Bash 5 nötig, läuft mit Bash <Version>“ und darunter
-# `brew install bash` auf stderr, das Skript endet mit Exit ungleich 0. Unter
-# Bash 5 bleibt das Einbinden still.
+# BashLib setzt Bash 5 voraus. Die Prüfung macht cli.lib.sh von CLITheme, das
+# tools.lib.sh als Erstes einbindet (clitheme.lib.sh); den Fall für cli.lib.sh
+# selbst prüft CLITheme. Unter einer älteren Bash (macOS: /bin/bash 3.2) steht
+# „✗ Bash 5 nötig, läuft mit Bash <Version>“ und darunter `brew install bash`
+# auf stderr, das Skript endet mit Exit ungleich 0. Unter Bash 5 bleibt das
+# Einbinden still.
 #
 #   ./test/_testBashVersion.sh
 # ------------------------------------------------------------------------------
@@ -28,19 +30,16 @@ runLib() {
 }
 
 echo
-echo "cli.lib.sh unter Bash 5"
+echo "tools.lib.sh unter Bash 5"
 echo
 
-runLib bash cli.lib.sh
-assertEquals "0" "${rc}" "cli.lib.sh: Exit 0"
-assertEquals "weiter" "${out}" "cli.lib.sh: Skript läuft weiter"
-assertEquals "" "${err}" "cli.lib.sh: keine Ausgabe auf stderr"
-
 runLib bash tools.lib.sh
+assertEquals "0" "${rc}" "tools.lib.sh: Exit 0"
+assertEquals "weiter" "${out}" "tools.lib.sh: Skript läuft weiter"
 assertEquals "" "${err}" "tools.lib.sh: keine Ausgabe auf stderr"
 
 echo
-echo "cli.lib.sh unter Bash < 5"
+echo "tools.lib.sh unter Bash < 5"
 echo
 
 # Eine ältere Bash gibt es etwa als /bin/bash unter macOS (3.2)
@@ -56,13 +55,11 @@ done
 if [[ -n "${oldBash}" ]]; then
     # shellcheck disable=SC2016  # der Ausdruck läuft erst in der inneren Bash
     oldVersion="$("${oldBash}" -c 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"')"
-    for lib in cli.lib.sh tools.lib.sh; do
-        runLib "${oldBash}" "${lib}"
-        assertEquals "1" "${rc}" "${lib} unter ${oldBash}: Exit 1, auch gesourct"
-        assertEquals "" "${out}" "${lib} unter ${oldBash}: Skript endet vor dem nächsten Befehl"
-        assertEquals "  ✗ Bash 5 nötig, läuft mit Bash ${oldVersion}"$'\n'"       brew install bash" "${err}" \
-            "${lib} unter ${oldBash}: Meldung und Installationshinweis in eigener Zeile auf stderr"
-    done
+    runLib "${oldBash}" tools.lib.sh
+    assertEquals "1" "${rc}" "tools.lib.sh unter ${oldBash}: Exit 1, auch gesourct"
+    assertEquals "" "${out}" "tools.lib.sh unter ${oldBash}: Skript endet vor dem nächsten Befehl"
+    assertEquals "  ✗ Bash 5 nötig, läuft mit Bash ${oldVersion}"$'\n'"       brew install bash" "${err}" \
+        "tools.lib.sh unter ${oldBash}: Meldung und Installationshinweis in eigener Zeile auf stderr"
 else
     echo "  – keine Bash < 5 gefunden, Fälle übersprungen"
 fi

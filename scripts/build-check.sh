@@ -17,8 +17,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# printThemeStatus aus dieser Arbeitskopie
-. "${ROOT}/src/cli.lib.sh"
+# printThemeStatus aus cli.lib.sh von CLITheme, eingebunden über diese Arbeitskopie
+# shellcheck source=../src/clitheme.lib.sh
+. "${ROOT}/src/clitheme.lib.sh"
 
 # Temporärer Ordner für pipx; global, weil der EXIT-Trap erst nach main läuft
 home=""

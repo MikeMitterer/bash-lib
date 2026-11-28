@@ -14,7 +14,8 @@ steht im [README](../README.de.md).
 - [ProjectTools](https://github.com/MikeMitterer/bash-ProjectTools) für
   `make docs-check`, `make test`, `make status` und `make changelog` und
   [CLITheme](https://github.com/MikeMitterer/python-clitheme) (Befehl
-  `clitheme`) für Farben und Abstände der Ausgabe. Beide bringt `make setup`
+  `clitheme`, ab 0.14.0 mit `clilib-path` und `cli.lib.sh`) für die Ausgabe im
+  CLI-Theme: Die Bibliotheken und das Makefile geben nur darüber aus. Beide bringt `make setup`
   über `devtools --project install` nach `.tools/` des Checkouts, mit den Tags
   aus `.dev-tools.conf.sh`; ein global installiertes zählt nicht. `make info`
   zeigt den Stand. Fehlt ProjectTools oder ist es zu alt, rufen diese
@@ -62,7 +63,7 @@ laden, stehen mit Grund in `KNOWN_SKILL_NAMES`.
 `make install` installiert die Arbeitskopie editierbar mit pipx
 (`installEditablePackage` aus `make.lib.sh`); die Befehle des Pakets zeigen
 danach auf `src/`. Danach legt es mit `clitheme install` fehlende
-CLI-Theme-Dateien an, aus denen `cli.lib.sh` das Theme nimmt; vorhandene
+CLI-Theme-Dateien an, aus denen `cli.lib.sh` von CLITheme das Theme nimmt; vorhandene
 bleiben unverändert. Scheitert `clitheme install`, endet `make install`
 trotzdem erfolgreich, und die Ausgabe der Skripte bleibt ohne Farben. Nach einem Update erneut aufrufen, denn neue Befehle legt
 pipx nur beim Installieren an. `make uninstall` entfernt das Paket wieder
@@ -81,7 +82,7 @@ jede Bibliothek und rufen ausgewählte Funktionen auf. Das Makefile setzt
 direkt startet, setzt es selbst, sonst bricht es mit „Var 'BASH_LIBS' nicht
 gesetzt!“ ab. Änderungen an Skripten zusätzlich mit `bash -n` und ShellCheck
 prüfen.
-`test/_testShellcheck.sh` lässt ShellCheck über `src/cli.lib.sh`, `src/tools.lib.sh` und weitere Bibliotheken laufen und
+`test/_testShellcheck.sh` lässt ShellCheck über `src/clitheme.lib.sh`, `src/tools.lib.sh` und weitere Bibliotheken laufen und
 schlägt bei jeder Meldung fehl; ohne installiertes `shellcheck` wird er
 übersprungen. Bewusst stehen gelassene Stellen tragen ein
 `# shellcheck disable=…` mit Begründung.
@@ -133,15 +134,9 @@ da ist. Der Test prüft auch die Gliederung von `--skill`, eine Zeile je
 Bibliothek, eine Ausgabe ohne Farben am Terminal und `bashlib-path` in einer
 editierbaren venv (auch unter `/bin/bash`) sowie ohne Paket.
 
-`test/_testTheme.sh` prüft, wie `cli.lib.sh` das Theme aus
-`clitheme export --bash` übernimmt, mit dem echten clitheme in eigenem
-`XDG_CONFIG_HOME` und `XDG_CACHE_HOME`: Werte, Auswahl über `CLI_THEME`,
-vorbelegte und geerbte `THEME_*`-Werte, eine fehlende Theme-Datei, ein Befund
-mit `$(…)` im Pfad, der nie ausgeführt wird, den Fall ohne clitheme im `PATH`
-und ein scheiterndes `clitheme export` (dafür steht `false` unter dem Namen
-clitheme, weil das echte nicht scheitert). Die Farben prüft es an einem
-Pseudoterminal; dafür braucht es `python3`. Ohne installiertes clitheme schlägt
-der Test fehl.
+Die Theme-Ausgabe selbst (`printTheme…`, `usageLine`, Übernahme aus
+`clitheme export --bash`, Hilfeformat) prüft CLITheme mit seiner `cli.lib.sh`;
+BashLib testet nur, wie es sie einbindet.
 
 `test/_testSetup.sh` prüft `make setup` in einer Kopie des Checkouts mit
 nachgebautem Starter `devtools` (installiert, scheitert, fehlt); dabei bleibt
@@ -156,17 +151,13 @@ Stempel auslässt, in einem Wegwerf-Repo) mit
 denselben Fällen wie `make-help` und `rows` in CLITheme, dazu `make help`, `make info`, `make hints` und das Minimal-Makefile aus
 dem README in einem Ordner `it's $(uname)`.
 
-`test/_testHelpFormat.sh` prüft `printThemeOption` und `printThemeExample`:
-reservierte Kurzform-Spalte, bündige Langformen, Metavariable, lange Einträge
-in eigener Zeile, `usageLine` wie bisher, Farben am Pseudoterminal und eine
-Metavariable mit `$(…)`, die nie ausgeführt wird.
-
 `test/_testLibLayout.sh` prüft die Aufteilung: welche Funktion in welcher
 Bibliothek steht, dass ein Skript mit nur `tools.lib.sh` alle bisherigen
 Funktionen außer `isLocalPortOpen` und denen aus `make.lib.sh` findet, `make.lib.sh`
-die Versionsanzeige samt Ausgabe und Allzweck-Helfern mitbringt, `cli.lib.sh` und
-`colors.lib.sh` allein einbindbar sind und
-ein zweites Einbinden ohne Guard nicht abbricht.
+die Versionsanzeige samt Ausgabe, aber ohne Allzweck-Helfer mitbringt, `clitheme.lib.sh` und
+`colors.lib.sh` allein einbindbar sind,
+ein zweites Einbinden ohne Guard nicht abbricht und das Einbinden ohne CLITheme
+(kein `CLI_LIBS`, kein `clilib-path`) mit einer Meldung samt Installationsbefehl abbricht.
 
 `test/_testHelpers.sh` prüft `requireCommand` (vorhanden, fehlt, Hinweis mit
 `$(…)` wörtlich, Aufruffehler, Skript läuft weiter) sowie `readPackageName` und
@@ -280,7 +271,7 @@ Eine neue Datei `src/<name>.lib.sh` folgt dem Muster der vorhandenen:
 
 Danach die Tabelle der Bibliotheken im README ergänzen.
 
-Ausgaben bauen auf den Theme-Helfern aus `cli.lib.sh` auf
+Ausgaben bauen auf den Theme-Helfern aus `cli.lib.sh` von CLITheme auf (über `clitheme.lib.sh`)
 (`printThemeHeading`, `printThemeRow`, `printThemeValue`, `themeMark`), nicht
 auf eigenen Farben oder Spalten. Namen folgen den vorhandenen: `show<Gegenstand>`
 für einen ganzen Block (`showReleaseTags`, `showMakeTargets`), `printTheme<Teil>`
@@ -295,7 +286,7 @@ Qualitätslauf. Ändert sich der Aufbau, beide abgleichen.
 ## Farben und Themes
 
 Die Palette (`RED`, `GREEN`, `NC`, …) in `colors.lib.sh` ist fest. Farben und
-Abstände der Theme-Helfer kommen aus der Theme-Datei von
-[CLITheme](https://github.com/MikeMitterer/python-clitheme); Themes werden dort
-gepflegt, nicht in BashLib. `test/_testTheme.sh` prüft, dass `colors.lib.sh`
-die Vorlagen von CLITheme gleich liest. Details in [themes.md](themes.md).
+Abstände der Theme-Helfer kommen aus
+[CLITheme](https://github.com/MikeMitterer/python-clitheme), samt den Helfern
+selbst (`cli.lib.sh`); Themes werden dort gepflegt, nicht in BashLib. Details
+in [themes.md](themes.md).

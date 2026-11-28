@@ -3,10 +3,10 @@ readonly __TOOLS_LIB__="tools.lib.sh";
 
 #------------------------------------------------------------------------------
 # Allzweck-Helfer für Skripte: trim, repeat, Logfile-Zeilen, Links, scriptToDoc.
-# Die Ausgabe im CLI-Theme steht in cli.lib.sh, die tools.lib.sh einbindet.
+# Die Ausgabe im CLI-Theme kommt aus cli.lib.sh von CLITheme (clitheme.lib.sh).
 #
 # Für Agenten (bashlib --skill):
-#     Zweck:   Allzweck-Helfer für Skripte; lädt cli, colors, apps, dtime und version mit
+#     Zweck:   Allzweck-Helfer für Skripte; lädt colors, clitheme (Ausgabe aus CLITheme), apps, dtime und version mit
 #     Wann:    ein eigenes Skript soll BashLib nutzen; meist reicht diese eine Einbindung
 #     Wichtig: trim, repeat, scriptToDoc, logFileStatus, showModuleLinks
 #
@@ -15,9 +15,11 @@ readonly __TOOLS_LIB__="tools.lib.sh";
 #
 #------------------------------------------------------------------------------
 
-# Ausgabe im CLI-Theme (bringt colors.lib.sh mit)
-# shellcheck source=SCRIPTDIR/cli.lib.sh
-if [[ "${__CLI_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/cli.lib.sh"; fi
+# Ausgabe im CLI-Theme (cli.lib.sh aus CLITheme, prüft zuerst auf Bash 5) und Palette
+# shellcheck source=SCRIPTDIR/clitheme.lib.sh
+if [[ "${__CLITHEME_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/clitheme.lib.sh"; fi
+# shellcheck source=SCRIPTDIR/colors.lib.sh
+if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
 # shellcheck source=SCRIPTDIR/apps.lib.sh
 if [[ "${__APPS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/apps.lib.sh"; fi
 # shellcheck source=SCRIPTDIR/dtime.lib.sh
@@ -135,7 +137,7 @@ repeat() {
     # Ungültige Anzahl: seq meldet den Fehler, das aufrufende Skript läuft weiter (set -e)
     _RANGE=$(seq "${_START}" "${_MAX}") || true
 
-    for i in $_RANGE ; do echo -n "${_STRING_TO_REPEAT}"; done
+    for _ in $_RANGE ; do echo -n "${_STRING_TO_REPEAT}"; done
 }
 
 # Generiert aus dem Doc-Header des Scripts eine Dokumentation
