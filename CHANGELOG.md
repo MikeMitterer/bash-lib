@@ -2,6 +2,14 @@
 
 Aus Release-Tags und Conventional Commits erzeugt.
 
+## v0.21.0+261128.1332.05ce66 — 2026-11-28
+
+make install und make uninstall rufen pipx mit --quiet auf: Meldungen von pipx nur noch im Fehlerfall (T-98).
+
+### Fehlerkorrekturen
+
+- install und uninstall rufen pipx mit --quiet auf (T-98) (`f416a30`)
+
 ## v0.20.0+261128.1321.22e40 — 2026-11-28
 
 Ausgabe nur noch über CLITheme: src/cli.lib.sh und src/make.lib.sh entfallen (T-96, T-97). Theme-Ausgabe aus cli.lib.sh von CLITheme über clitheme.lib.sh, Makefile-Hilfe aus make.lib.sh von CLITheme; make version und make tags entfallen, die Version steht im Kopf von make help. Setzt CLITheme ab 0.14.0 voraus.
