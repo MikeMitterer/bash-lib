@@ -198,19 +198,27 @@ uninstall: require-cli-libs ## Befehle von make install entfernen (pipx)
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup); wiederholbar und ohne
 # Rückfrage. Die Tests brauchen Bash, Git und python3 (Pseudoterminal). setup bringt zuerst
-# ProjectTools und CLITheme mit den Tags aus .dev-tools.conf.sh nach .tools/ (setup-tools), legt
-# die .venv an und aktiviert die versionierten Git-Hooks. Außerhalb des Checkouts ändert setup
-# nur Paket-Caches und core.hooksPath; die Theme-Dateien des Users legt make install an.
+# ProjectTools und CLITheme mit den Tags aus .dev-tools.conf.sh nach .tools/, legt dann die .venv
+# an und aktiviert die versionierten Git-Hooks. Die Stempel baut ein zweites make in einer eigenen
+# Rezeptzeile: So laufen sie erst nach devtools install, auch mit make -j. Die Umgebung des Rezepts
+# steht schon vor devtools install fest (CLI_LIBS leer im frischen Checkout); die letzte Zeile
+# findet CLITheme darum über clitheme.lib.sh (clilib-path aus .tools/bin im PATH). Außerhalb des Checkouts
+# ändert setup nur Paket-Caches und core.hooksPath; die Theme-Dateien des Users legt make install an.
 .PHONY: setup
-setup: setup-tools $(SETUP_STAMPS) ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in .tools/
+setup: ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in .tools/
+	@$(INSTALL_TOOLS)
+	@$(MAKE) --no-print-directory -s $(SETUP_STAMPS)
 	@git config core.hooksPath .githooks
-	@source "$${CLI_LIBS}/cli.lib.sh" && printThemeStatus "✓" "Git-Hooks aus .githooks aktiv" OK
+	@source "$${BASH_LIBS}/clitheme.lib.sh" && printThemeStatus "✓" "Git-Hooks aus .githooks aktiv" OK
 
-# Ohne `##`: erster Schritt von setup. Die Statuszeilen der Schritte danach kommen aus cli.lib.sh
-# von CLITheme, das erst so nach .tools/ kommt.
-.PHONY: setup-tools
-setup-tools:
-	@$(REQUIRE_STARTER) && $(DEV_TOOLS) install
+# ProjectTools und CLITheme nach .tools/, mit den Tags aus .dev-tools.conf.sh
+INSTALL_TOOLS = $(REQUIRE_STARTER) && $(DEV_TOOLS) install
+# CLITheme in .tools/ braucht das Stempelrezept für seine Statuszeilen (cli.lib.sh). Als
+# order-only-Vorbedingung zählt nur, ob es da ist, nicht sein Alter; fehlt es, etwa bei make build
+# im frischen Checkout, installiert diese Regel die Werkzeuge zuerst, auch mit make -j.
+CLITHEME_TOOL := .tools/bin/clilib-path
+$(CLITHEME_TOOL):
+	@$(INSTALL_TOOLS)
 
 # Stempeldatei: nur setup legt sie an. Sie hängt an den Abhängigkeiten ohne Version
 # (DEPENDENCIES); ein Versionssprung in pyproject.toml macht die Einrichtung nicht veraltet.
@@ -220,7 +228,7 @@ setup-tools:
 # ins Ziel des Links. rm -rf entfernt bei einem Link nur den Link, nie sein Ziel. Mit der .venv
 # geht der Stempel der Abhängigkeiten; er entsteht im selben Rezept neu. Scheitert ein Schritt,
 # scheitert das Rezept, ohne Paketinstallation und ohne Stempel.
-$(VENV_STAMP): $(DEPENDENCIES) $(VENV_PYTHON)
+$(VENV_STAMP): $(DEPENDENCIES) $(VENV_PYTHON) | $(CLITHEME_TOOL)
 	@[[ ! -L $(VENV) ]] && $(VENV_PYTHON) -c '' 2>/dev/null || { \
 		$(REQUIRE_STARTER) && source "$${BASH_LIBS}/apps.lib.sh" && \
 		requireCommand "$${PYTHON_BOOTSTRAP}" "PYTHON_BOOTSTRAP=… überschreibt" && \
@@ -247,13 +255,12 @@ require-setup:
 		$(MAKE) --no-print-directory setup
 
 # Setzt den Checkout zurück; make setup richtet ihn wieder ein. Die Installation beim User
-# (install) und die Git-Konfiguration bleiben.
+# (install) und die Git-Konfiguration bleiben. Ohne CLITheme und ohne make setup, damit clean auch
+# einen kaputten Checkout aufräumt; die Meldung darum bewusst ohne printThemeStatus.
 .PHONY: clean
-# cli.lib.sh vor dem Löschen einbinden: Es liegt in .tools/.
-clean: require-cli-libs ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
-	@source "$${CLI_LIBS}/cli.lib.sh" && \
-		rm -rf -- "$${WORKSPACE}/$(VENV)" "$${WORKSPACE}/.tools" "$${WORKSPACE}/dist" "$${WORKSPACE}/build" && \
-		printThemeStatus "✓" "Checkout zurückgesetzt, neu einrichten: make setup" OK
+clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
+	@rm -rf -- "$${WORKSPACE}/$(VENV)" "$${WORKSPACE}/.tools" "$${WORKSPACE}/dist" "$${WORKSPACE}/build"
+	@echo "  ✓ Checkout zurückgesetzt, neu einrichten: make setup"
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -299,7 +306,7 @@ test-package: ## BashLib als pip-Paket in temporäre venvs installieren und prü
 # lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept DevTools T-20. build hängt
 # an den Stempeln von setup und richtet so selbst ein, was ihm fehlt.
 .PHONY: build
-build: require-cli-libs $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen und prüfen
+build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen und prüfen
 	@rm -rf -- "$${WORKSPACE}/dist"
 	@source "$${CLI_LIBS}/cli.lib.sh" && { out=$$($(VENV_PYTHON) -m build --outdir dist . 2>&1) || { \
 		printf '%s\n' "$$out" >&2; printThemeStatus "✗" "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }; }
