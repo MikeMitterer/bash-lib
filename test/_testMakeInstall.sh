@@ -102,6 +102,26 @@ assertContains "✗ make install nur im Hauptcheckout, nicht in einem Worktree:"
 assertContains "make -C ${main} install" "${output}" "im Worktree: Befehl für den Hauptcheckout"
 assertEquals "" "$(cat "${work}/log")" "im Worktree: kein pipx install"
 
+# Kalter Worktree (ohne .tools/) mit make -j2 und einem devtools, das wie das echte CLITheme nach
+# .tools/bin legt: Der Abbruch kommt vor jeder Einrichtung, auch parallel. Kein devtools-Aufruf,
+# kein .tools/ und keine .venv im Worktree, kein core.hooksPath im gemeinsamen Repository.
+mkdir -p "${work}/fake-devtools"
+cat > "${work}/fake-devtools/devtools" <<EOF
+#!/usr/bin/env bash
+[[ \${1:-} == tstamp ]] && exit 0
+printf '%s\\n' "\$*" >> "${work}/devtools.calls"
+if [[ \$* == "--project install" ]]; then mkdir -p .tools/bin && ln -sf $(printf '%q' "${realClilib}") .tools/bin/clilib-path; fi
+EOF
+chmod +x "${work}/fake-devtools/devtools"
+: > "${work}/devtools.calls"
+INSTALL_DIR="${work}/linked" runInstall "${work}/bin:${work}/fake-devtools:${BASE_PATH}" MAKEFLAGS=-j2
+assertEquals "1" "$(( status != 0 ))" "kalter Worktree, make -j2: Exit ungleich 0"
+assertContains "✗ make install nur im Hauptcheckout" "${output}" "kalter Worktree, make -j2: Meldung"
+assertEquals "" "$(cat "${work}/devtools.calls")" "kalter Worktree, make -j2: kein devtools install"
+assertEquals "no no" "$([[ -e ${work}/linked/.tools ]] && printf yes || printf no; printf ' '; [[ -e ${work}/linked/.venv ]] && printf yes || printf no)" \
+    "kalter Worktree, make -j2: weder .tools/ noch .venv angelegt"
+assertEquals "" "$(git -C "${main}" config core.hooksPath)" "kalter Worktree, make -j2: core.hooksPath unverändert"
+
 # make uninstall: entfernt das Paket aus pyproject.toml dieser Arbeitskopie
 : > "${work}/log"
 output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib 0.15.0" \
