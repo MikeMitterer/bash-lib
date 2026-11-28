@@ -69,16 +69,20 @@ setUpVenv "${repo}/.venv"
 git init -q "${repo}"
 
 # Nachgebautes devtools (Starter): hält die Argumente fest, scheitert mit FAKE_FAIL; tstamp legt
-# den Stempel der Abhängigkeiten nur an, wenn er fehlt, wie das echte bei gleichen Abhängigkeiten
+# den Stempel der Abhängigkeiten nur an, wenn er fehlt, wie das echte bei gleichen Abhängigkeiten.
+# install legt wie das echte CLITheme nach .tools/bin (clilib-path, ein Link auf das echte):
+# Die Statuszeilen von setup kommen aus dessen cli.lib.sh.
+clilibPath="$(command -v clilib-path)" || { echo "clilib-path fehlt: make setup" >&2; exit 1; }
 mkdir -p "${work}/devtools-bin" "${work}/pipx-bin" "${work}/theme-bin"
-cat > "${work}/devtools-bin/devtools" <<'EOF'
+cat > "${work}/devtools-bin/devtools" <<EOF
 #!/usr/bin/env bash
-if [[ ${1:-} == tstamp ]]; then
-    [[ -e $2 ]] || { mkdir -p "$(dirname "$2")" && : > "$2"; }
+if [[ \${1:-} == tstamp ]]; then
+    [[ -e \$2 ]] || { mkdir -p "\$(dirname "\$2")" && : > "\$2"; }
     exit
 fi
-printf '%s\n' "$*" >> "${FAKE_LOG}"
-[[ -z ${FAKE_FAIL:-} ]] || { echo "  ✗ ProjectTools nicht installiert" >&2; exit 1; }
+printf '%s\\n' "\$*" >> "\${FAKE_LOG}"
+[[ -z \${FAKE_FAIL:-} ]] || { echo "  ✗ ProjectTools nicht installiert" >&2; exit 1; }
+if [[ \$* == "--project install" ]]; then mkdir -p .tools/bin && ln -sf $(printf '%q' "${clilibPath}") .tools/bin/clilib-path; fi
 EOF
 chmod +x "${work}/devtools-bin/devtools"
 # Nachgebautes pipx für make install: hält nur die Argumente fest

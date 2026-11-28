@@ -24,10 +24,10 @@ PROJECTTOOLS_TAG=v0.13.0+261124.1206.7d2cf
 PROJECTTOOLS_SOURCE=git+https://github.com/MikeMitterer/bash-ProjectTools.git
 PROJECTTOOLS_EDITABLE=yes
 
-# CLITheme (clitheme: Theme-Dateien, Farben für Makefile und Skripte).
-# Makefile (help, hints, info) und colors.lib.sh nehmen Farben und Abstände aus clitheme export.
+# CLITheme (clitheme: Theme-Dateien, Farben für Makefile und Skripte). Ab v0.14.0 mit clilib-path
+# und cli.lib.sh: Die Ausgabe von BashLib (printTheme…) und vom Makefile kommt nur noch daher.
 CLITHEME_PACKAGE=mmit-clitheme
 CLITHEME_LABEL=CLITheme
-CLITHEME_TAG=v0.13.0+261124.1051.a8560
+CLITHEME_TAG=v0.14.0+261127.2030.9d8f4
 CLITHEME_SOURCE=git+https://github.com/MikeMitterer/python-clitheme.git
 CLITHEME_EDITABLE=yes

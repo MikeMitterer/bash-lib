@@ -178,6 +178,7 @@ _skill() {
     done < <(LC_ALL=C; printf '%s\n' "${BASH_LIBS}"/*.lib.sh)
     printf '\n## Voraussetzungen\n\n'
     printf -- '- Bash 5; `BASH_LIBS` exportiert und auf das Verzeichnis von `bashlib-path` gesetzt.\n'
+    printf -- '- CLITheme ab 0.14.0 (`clilib-path` im `PATH` oder `CLI_LIBS`): Die Ausgabe im CLI-Theme kommt aus dessen `cli.lib.sh`; ohne CLITheme bricht das Einbinden mit Installationsbefehl ab.\n'
     # Was eine Bibliothek mitlädt, steht nur in ihrem Agenten-Block (Zweck), nicht hier.
     printf -- '- Jede Bibliothek über ihre Wächterzeile aus dem Dateikopf („Einbinden“) laden.\n'
 }

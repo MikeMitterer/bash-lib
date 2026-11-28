@@ -7,7 +7,7 @@ readonly __MAKE_LIB__="make.lib.sh";
 # Hilfe, Infos und Hinweise für Makefiles im CLI-Theme
 #
 # Eine Rezeptzeile ergibt eine Ausgabezeile: printMakeHeading und printMakeValue
-# geben je eine Zeile aus wie printThemeHeading und printThemeValue aus cli.lib.sh,
+# geben je eine Zeile aus wie printThemeHeading und printThemeValue aus cli.lib.sh (CLITheme),
 # showMakeHeader die Kopfzeilen der Hilfe, showMakeTargets die Gruppen und Targets
 # aus den Makefiles. Am Terminal mit Farben, in einer Pipe und mit NO_COLOR ohne.
 #
@@ -31,7 +31,7 @@ readonly __MAKE_LIB__="make.lib.sh";
 #
 # Ohne die zwei Zeilen darunter startet jede Rezeptzeile clitheme (rund 0,1 s). Mit ihnen
 # läuft clitheme export einmal je make-Lauf, und themeLoad übernimmt das Ergebnis geprüft
-# aus CLITHEME_EXPORT (cli.lib.sh, themeImport). Make ab 4.4 gibt BASH_ENV auch an
+# aus CLITHEME_EXPORT (cli.lib.sh von CLITheme, themeImport). Make ab 4.4 gibt BASH_ENV auch an
 # $(shell); dort lädt make.lib.sh das Theme noch einmal, also zwei Aufrufe je Lauf:
 #     clitheme_export = $(eval clitheme_export := $$(shell clitheme export --bash 2>/dev/null))$(clitheme_export)
 #     help info: export CLITHEME_EXPORT = $(clitheme_export)
@@ -49,8 +49,10 @@ readonly __MAKE_LIB__="make.lib.sh";
 # Nur Ausgabe und Version: BASH_ENV lädt make.lib.sh in jede Rezeptzeile, tools.lib.sh
 # (apps, dtime, os) startet beim Einbinden Programme. Wer dessen Helfer braucht, bindet
 # tools.lib.sh selbst ein.
-# shellcheck source=SCRIPTDIR/cli.lib.sh
-if [[ "${__CLI_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/cli.lib.sh"; fi
+# shellcheck source=SCRIPTDIR/clitheme.lib.sh
+if [[ "${__CLITHEME_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/clitheme.lib.sh"; fi
+# shellcheck source=SCRIPTDIR/colors.lib.sh
+if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
 # shellcheck source=SCRIPTDIR/version.lib.sh
 if [[ "${__VERSION_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/version.lib.sh"; fi
 
