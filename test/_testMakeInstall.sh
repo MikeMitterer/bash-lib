@@ -42,6 +42,9 @@ chmod +x "${work}/bin/pipx"
 . "${ROOT}/test/isolated-path.sh"
 BASE_PATH="$(isolatedPath "${work}/base-bin" "pipx devtools" bash make git)" || exit 1
 requireMissing "${ROOT}/.tools/bin:${BASE_PATH}" pipx devtools
+# Die Theme-Ausgabe (cli.lib.sh von CLITheme) für die Funktionen unten, die ohne Makefile
+# laufen; der PATH dort kennt clilib-path nicht. Das Makefile findet es in .tools/bin.
+TEST_CLI_LIBS="${CLI_LIBS:-$(clilib-path)}" || { echo "clilib-path fehlt: make setup" >&2; exit 1; }
 
 # Setzt output (ohne Farbcodes) und status. $1 PATH, weitere Argumente: Umgebung für make
 runInstall() {
@@ -67,7 +70,7 @@ runFunction() {
     shift
     : > "${work}/log"
     # shellcheck disable=SC2016  # $@ und BASH_LIBS wertet die innere Shell aus
-    output="$(env -i HOME="${work}" PATH="${path}" FAKE_LOG="${work}/log" BASH_LIBS="${ROOT}/src" \
+    output="$(env -i HOME="${work}" PATH="${path}" FAKE_LOG="${work}/log" BASH_LIBS="${ROOT}/src" CLI_LIBS="${TEST_CLI_LIBS}" \
         ${envs[@]+"${envs[@]}"} bash -c '. "${BASH_LIBS}/make.lib.sh" && "$@"' _ "${func}" "$@" 2>&1)"
     status=$?
     output="$(printf '%s' "${output}" | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g; s/^ *//')"

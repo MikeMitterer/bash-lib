@@ -35,9 +35,17 @@ Bibliothek lädt die Bibliotheken, die sie selbst braucht, über die Variable
   Linux-LTS-Versionen bringen 5.2 oder 5.3 mit. macOS bringt als `/bin/bash`
   nur 3.2 mit; eine aktuelle Bash kommt mit `brew install bash`. Skripte
   starten mit `#!/usr/bin/env bash`, damit die Bash aus dem `PATH` läuft.
-  Unter einer älteren Bash bricht `cli.lib.sh` (und damit `tools.lib.sh`)
-  sofort ab: Auf stderr stehen `✗ Bash 5 nötig, läuft mit Bash <Version>`
+  Unter einer älteren Bash bricht `tools.lib.sh` (über `cli.lib.sh` von
+  CLITheme) sofort ab: Auf stderr stehen `✗ Bash 5 nötig, läuft mit Bash <Version>`
   und `brew install bash`, der Exit-Code ist 1, auch beim Einbinden.
+- **CLITheme ab 0.14.0.** Die Ausgabe im CLI-Theme (`printTheme…`,
+  `usageLine`) kommt aus `cli.lib.sh` von
+  [CLITheme](https://github.com/MikeMitterer/python-clitheme); BashLib bringt
+  keine eigene Fassung mit. Gefunden wird sie über `CLI_LIBS` oder den Befehl
+  `clilib-path`. Fehlt beides, brechen `tools.lib.sh`, `apps.lib.sh`,
+  `make.lib.sh` und `clitheme.lib.sh` beim Einbinden mit
+  `✗ CLITheme fehlt` und dem Installationsbefehl ab:
+  `pipx install git+https://github.com/MikeMitterer/python-clitheme.git`.
 - **`BASH_LIBS`** zeigt auf das Verzeichnis `src` dieses Repos (siehe
   [Installation](#installation)). Ohne die Variable findet keine Bibliothek
   ihre Abhängigkeiten.
@@ -128,8 +136,8 @@ printThemeRow "-h | --help" "Show help"
 printThemeStatus "✓" "Done" SUCCESS
 ```
 
-`tools.lib.sh` bringt `cli.lib.sh` (Ausgabe im CLI-Theme), `colors.lib.sh`,
-`apps.lib.sh`, `dtime.lib.sh` und `version.lib.sh` mit; für die meisten Skripte genügt diese eine Zeile. Makefile-Rezepte binden `make.lib.sh` selbst ein; es bringt nur `cli.lib.sh` und `version.lib.sh` mit, nicht `tools.lib.sh`, weil `BASH_ENV` es in jede Rezeptzeile lädt. Rezepte, die weitere Helfer brauchen, binden `tools.lib.sh` oder die betreffende Bibliothek selbst ein. Das ist ein Breaking Change: Skripte, die bisher `showProjectVersion` oder `showReleaseTags` über `tools.lib.sh` bekamen, binden `make.lib.sh` selbst ein (im CHANGELOG unter „Inkompatible Änderungen“). Die Wächterzeile jeder
+`tools.lib.sh` bringt die Ausgabe im CLI-Theme (`clitheme.lib.sh`, bindet `cli.lib.sh` von CLITheme ein), `colors.lib.sh`,
+`apps.lib.sh`, `dtime.lib.sh` und `version.lib.sh` mit; für die meisten Skripte genügt diese eine Zeile. Makefile-Rezepte binden `make.lib.sh` selbst ein; es bringt nur die Ausgabe, `colors.lib.sh` und `version.lib.sh` mit, nicht `tools.lib.sh`, weil `BASH_ENV` es in jede Rezeptzeile lädt. Rezepte, die weitere Helfer brauchen, binden `tools.lib.sh` oder die betreffende Bibliothek selbst ein. Das ist ein Breaking Change: Skripte, die bisher `showProjectVersion` oder `showReleaseTags` über `tools.lib.sh` bekamen, binden `make.lib.sh` selbst ein (im CHANGELOG unter „Inkompatible Änderungen“). Die Wächterzeile jeder
 Bibliothek steht in ihrem Dateikopf unter „Einbinden“.
 
 **Ein Skript, das auch ohne BashLib laufen soll**, prüft wie oben, ob
@@ -142,11 +150,11 @@ statt abzubrechen.
 
 | Bibliothek | Inhalt | Lädt mit |
 |---|---|---|
-| `tools.lib.sh` | Allzweck-Helfer (`trim`, `repeat`, `scriptToDoc`, `logFileStatus`, `showModuleLinks`); lädt die Bibliotheken rechts | cli, apps, dtime, version |
-| `cli.lib.sh` | Ausgabe im CLI-Theme: Theme von clitheme, `printThemeHeading`, `printThemeRow`, `printThemeValue`, `printThemeOption`, `printThemeExample`, `printThemeHint`, `printThemeStatus`, `usageLine`, `showMenu` | colors |
+| `tools.lib.sh` | Allzweck-Helfer (`trim`, `repeat`, `scriptToDoc`, `logFileStatus`, `showModuleLinks`); lädt die Bibliotheken rechts | clitheme, colors, apps, dtime, version |
+| `clitheme.lib.sh` | Bindet die Ausgabe im CLI-Theme aus `cli.lib.sh` von CLITheme ein (`printThemeHeading`, `printThemeRow`, `printThemeValue`, `printThemeHint`, `printThemeStatus`, `usageLine` …); bricht ohne CLITheme mit Installationsbefehl ab | `cli.lib.sh` von CLITheme |
 | `colors.lib.sh` | Feste ANSI-Farbpalette (`RED`, `GREEN`, `NC` …) | – |
-| `make.lib.sh` | Hilfe und Hinweise für Makefiles im CLI-Theme (`printMakeHeading`, `printMakeValue`, `showMakeHeader`, `showMakeTargets`), Prüf-Targets bei Bedarf einrichten (`requireMakeSetup`), editierbar mit pipx installieren und entfernen (`installEditablePackage`, `uninstallPackage`), Version und Release-Tags (`showProjectVersion`, `showReleaseTags`) | cli, version |
-| `apps.lib.sh` | Pfade der verwendeten Werkzeuge, `checkIfToolIsAvailable`, fehlender Befehl mit Hinweis (`requireCommand`) | logging, os, cli |
+| `make.lib.sh` | Hilfe und Hinweise für Makefiles im CLI-Theme (`printMakeHeading`, `printMakeValue`, `showMakeHeader`, `showMakeTargets`), Prüf-Targets bei Bedarf einrichten (`requireMakeSetup`), editierbar mit pipx installieren und entfernen (`installEditablePackage`, `uninstallPackage`), Version und Release-Tags (`showProjectVersion`, `showReleaseTags`) | clitheme, colors, version |
+| `apps.lib.sh` | Pfade der verwendeten Werkzeuge, `checkIfToolIsAvailable`, fehlender Befehl mit Hinweis (`requireCommand`) | logging, os, clitheme, colors |
 | `logging.lib.sh` | Logging für Skripte | – |
 | `os.lib.sh` | Betriebssystem erkennen | – |
 | `dtime.lib.sh` | Datum und Uhrzeit | os |
@@ -254,7 +262,7 @@ Die Ausgabehelfer nehmen Farben und Abstände von
 [CLITheme](https://github.com/MikeMitterer/python-clitheme) (`clitheme export`),
 wie Python-Werkzeuge und Makefiles; die Theme-Datei liest nur CLITheme.
 `CLI_THEME` wählt das Theme (Standard `classic`); `clitheme install` legt die
-Vorlagen an. Ohne clitheme oder Theme-Datei gibt es keine Farben, bei
+Vorlagen an. Ohne Theme-Datei gibt es keine Farben, bei
 `NO_COLOR`, in Pipes und bei `TERM=dumb` ebenfalls nicht. Rollen, Abstände
 und Rückfallverhalten stehen in [docs/themes.md](docs/themes.md). Das Theme
 gibt es ab BashLib 0.4.0; ältere Releases haben die fest eingebauten Themes

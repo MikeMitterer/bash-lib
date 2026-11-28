@@ -69,16 +69,20 @@ setUpVenv "${repo}/.venv"
 git init -q "${repo}"
 
 # Nachgebautes devtools (Starter): hält die Argumente fest, scheitert mit FAKE_FAIL; tstamp legt
-# den Stempel der Abhängigkeiten nur an, wenn er fehlt, wie das echte bei gleichen Abhängigkeiten
+# den Stempel der Abhängigkeiten nur an, wenn er fehlt, wie das echte bei gleichen Abhängigkeiten.
+# install legt wie das echte CLITheme nach .tools/bin (clilib-path, ein Link auf das echte):
+# Die Statuszeilen von setup kommen aus dessen cli.lib.sh.
+clilibPath="$(command -v clilib-path)" || { echo "clilib-path fehlt: make setup" >&2; exit 1; }
 mkdir -p "${work}/devtools-bin" "${work}/pipx-bin" "${work}/theme-bin"
-cat > "${work}/devtools-bin/devtools" <<'EOF'
+cat > "${work}/devtools-bin/devtools" <<EOF
 #!/usr/bin/env bash
-if [[ ${1:-} == tstamp ]]; then
-    [[ -e $2 ]] || { mkdir -p "$(dirname "$2")" && : > "$2"; }
+if [[ \${1:-} == tstamp ]]; then
+    [[ -e \$2 ]] || { mkdir -p "\$(dirname "\$2")" && : > "\$2"; }
     exit
 fi
-printf '%s\n' "$*" >> "${FAKE_LOG}"
-[[ -z ${FAKE_FAIL:-} ]] || { echo "  ✗ ProjectTools nicht installiert" >&2; exit 1; }
+printf '%s\\n' "\$*" >> "\${FAKE_LOG}"
+[[ -z \${FAKE_FAIL:-} ]] || { echo "  ✗ ProjectTools nicht installiert" >&2; exit 1; }
+if [[ \$* == "--project install" ]]; then mkdir -p .tools/bin && ln -sf $(printf '%q' "${clilibPath}") .tools/bin/clilib-path; fi
 EOF
 chmod +x "${work}/devtools-bin/devtools"
 # Nachgebautes pipx für make install: hält nur die Argumente fest
@@ -222,6 +226,37 @@ for MAKE_BIN in make /usr/bin/make; do
     assertEquals "" "${changed}" "${label}: im Ziel des Links nichts geschrieben, auch kein Stempel"
 done
 unset MAKE_BIN
+
+echo
+echo "Frischer Checkout ohne .tools/: setup parallel, clean ohne CLITheme"
+echo
+
+# make -j2 (MAKEFLAGS) im frischen Checkout: Das Stempelrezept gibt über cli.lib.sh von CLITheme
+# aus und darf erst nach devtools install laufen, auch wenn make parallel arbeitet.
+for MAKE_BIN in make /usr/bin/make; do
+    label="${MAKE_BIN} -j2, frischer Checkout"
+    command rm -rf -- "${repo}/.tools"
+    prepareVenv dead
+    runMake setup "${SETUP_PATH}" PYTHON_BOOTSTRAP="${work}/py-bin/python3" MAKEFLAGS=-j2
+    assertEquals "0" "${status}" "${label}: Exit 0"
+    assertEquals "--project install" "$(head -n 1 "${work}/log")" "${label}: zuerst devtools install"
+    assertEquals "1" "$(grep -cx -- '--project install' "${work}/log")" "${label}: devtools install genau einmal"
+    assertContains "bootstrap -m venv .venv" "$(cat "${work}/log")" "${label}: danach .venv neu"
+done
+unset MAKE_BIN
+
+# clean räumt auch ohne CLITheme und ohne devtools auf und startet kein make setup
+command rm -rf -- "${repo}/.tools"
+mkdir -p "${repo}/build/lib" "${repo}/dist"
+runMake clean "${BASE_PATH}"
+assertEquals "0" "${status}" "clean ohne CLITheme: Exit 0"
+assertEquals "no no no" "$(for d in build dist .venv; do [[ -e ${repo}/${d} ]] && printf yes || printf no; [[ ${d} == .venv ]] || printf ' '; done)" \
+    "clean ohne CLITheme: build/, dist/ und .venv entfernt"
+assertEquals "" "$(cat "${work}/log")" "clean ohne CLITheme: kein make setup (devtools nicht aufgerufen)"
+assertContains "Checkout zurückgesetzt" "${output}" "clean ohne CLITheme: Meldung"
+# CLITheme für die folgenden Tests wieder in .tools/, wie nach make setup
+mkdir -p "${repo}/.tools/bin" && ln -sf "${clilibPath}" "${repo}/.tools/bin/clilib-path"
+
 # Eingerichtete .venv für die folgenden Tests
 command rm -rf -- "${venv}"
 setUpVenv "${venv}"

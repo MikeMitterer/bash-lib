@@ -33,11 +33,32 @@ include .dev-tools.conf.sh
 DEV_TOOLS := env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE devtools --project
 # Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit Quelle und Tag aus
 # .dev-tools.conf.sh. Im Rezept vor jedem Aufruf von devtools: @$(REQUIRE_STARTER) && …
-REQUIRE_STARTER = source "$${BASH_LIBS}/apps.lib.sh" && \
-	requireCommand devtools "pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'"
+# Bewusst ohne printThemeStatus: setup ruft es auf, bevor CLITheme in .tools/ liegt.
+REQUIRE_STARTER = command -v devtools >/dev/null || { printf '  ✗ devtools fehlt\n       %s\n' \
+	"pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" >&2; exit 1; }
 # Werkzeuge aus .tools/ im Checkout (make setup) vorn im PATH; ein global installiertes
-# ProjectTools oder clitheme zählt nicht.
-export PATH := $(WORKSPACE)/.tools/bin:$(PATH)
+# ProjectTools oder clitheme zählt nicht. Den geerbten PATH mit $(value …): Ein make setup aus
+# einem Target (require-cli-libs, require-tools) erbt ihn samt .tools/bin dieses Checkouts, und
+# ein $(…) im Checkout-Pfad liefe sonst als Make-Code.
+export PATH := $(WORKSPACE)/.tools/bin:$(value PATH)
+# Bash-Libs von CLITheme (cli.lib.sh): ein gesetztes CLI_LIBS, sonst die aus .tools/; ein global
+# installiertes zählt nicht. Mit = statt := wie im Standard-Header (makefile-conventions), damit
+# ein Target nach require-cli-libs (make setup) die Libs im selben Lauf sieht. Geerbt (auch
+# vom make, das make setup startet) unausgewertet, aus demselben Grund wie PATH.
+ifndef CLI_LIBS
+CLI_LIBS = $(shell $(WORKSPACE_SQ)/.tools/bin/clilib-path 2>/dev/null)
+else
+override CLI_LIBS := $(value CLI_LIBS)
+endif
+export CLI_LIBS
+# Theme einmal je make-Lauf statt je Rezeptzeile; ein geerbter Export gilt, unausgewertet wie
+# CLI_LIBS (er enthält den Pfad der Theme-Datei).
+ifndef CLITHEME_EXPORT
+CLITHEME_EXPORT := $(shell $(WORKSPACE_SQ)/.tools/bin/clitheme export --bash 2>/dev/null)
+else
+override CLITHEME_EXPORT := $(value CLITHEME_EXPORT)
+endif
+export CLITHEME_EXPORT
 
 # Entwicklungs-venv für make build (python -m build). BashLib hat keine Laufzeit-Abhängigkeiten;
 # PYTHON_BOOTSTRAP=… überschreibt den Interpreter, als Wert von außen nur über die Umgebung.
@@ -64,13 +85,10 @@ export HELP_FILES = $(value MAKEFILE_LIST)
 
 # help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so steht
 # jede Ausgabezeile als eigener Befehl da. Bash wertet BASH_ENV aus: darum der Verweis
-# auf BASH_LIBS statt des Pfads, ein $(…) im Checkout-Pfad bleibt Text.
-help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
-# Das Theme einmal je make-Lauf: clitheme_export ruft clitheme beim ersten Bedarf auf und
-# merkt sich die Ausgabe; make.lib.sh übernimmt sie geprüft, statt clitheme je Zeile zu starten.
-# Make ab 4.4 gibt BASH_ENV auch an $(shell): Dort lädt make.lib.sh das Theme ein zweites Mal.
-clitheme_export = $(eval clitheme_export := $$(shell clitheme export --bash 2>/dev/null))$(clitheme_export)
-help info hints: export CLITHEME_EXPORT = $(clitheme_export)
+# auf BASH_LIBS statt des Pfads, ein $(…) im Checkout-Pfad bleibt Text. Leer, solange
+# CLITheme in .tools/ fehlt: make.lib.sh bräche sonst schon in require-cli-libs ab.
+help info hints: export BASH_ENV := $${CLI_LIBS:+$${BASH_LIBS}/make.lib.sh}
+help info hints: require-cli-libs
 
 # {major}, {minor} und {patch} füllt showMakeTargets mit der Version davor und danach.
 .PHONY: help
@@ -106,6 +124,7 @@ info: ## Umgebungsvariablen anzeigen
 	@printMakeValue PROJECT_NAME "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE    "$${WORKSPACE}"
 	@printMakeValue BASH_LIBS    "$${BASH_LIBS}"
+	@printMakeValue CLI_LIBS     "$${CLI_LIBS}"
 	@printMakeValue PACKAGE      '$(PACKAGE)'
 	@printMakeValue VERSION      "$$(readProjectVersion 2>/dev/null || echo 'keine Versionsdatei')"
 	@printMakeValue THEME        "$${THEME_NAME:-ohne clitheme (clitheme export)}"
@@ -137,6 +156,16 @@ hints: ## Nützliche Links und Hinweise anzeigen
 
 # ─── Werkzeuge ───────────────────────────────────────────────────────────────
 
+# Ohne `##`: Fehlt CLITheme in .tools/ (cli.lib.sh über clilib-path), läuft einmal make setup.
+# Vorbedingung jedes Targets, das über cli.lib.sh ausgibt. Bewusst ohne printThemeStatus: Gerade
+# die fehlt dann; make setup ohne das BASH_ENV von help, info und hints.
+.PHONY: require-cli-libs
+require-cli-libs:
+	@test -r "$${CLI_LIBS}/cli.lib.sh" || { \
+		env -u BASH_ENV $(MAKE) --no-print-directory setup && \
+		test -r "$$("$${WORKSPACE}/.tools/bin/clilib-path")/cli.lib.sh"; } || { \
+		echo "  ✗ CLITheme fehlt auch nach make setup (.tools/bin/clilib-path)" >&2; exit 1; }
+
 # Ohne `##`: verlangt ProjectTools in .tools/ in der Version aus .dev-tools.conf.sh. Fehlt es
 # oder ist es zu alt, läuft einmal make setup; reicht das nicht (etwa ein zu alter Tag in
 # .dev-tools.conf.sh), nennt devtools den Grund.
@@ -155,26 +184,39 @@ require-tools:
 # Danach legt clitheme install fehlende Theme-Dateien für den User an (installCliThemes);
 # das scheitert nie, ohne Themes bleibt die Ausgabe farblos.
 .PHONY: install
-install: ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
+install: require-cli-libs ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
 	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
 	@source "$${BASH_LIBS}/make.lib.sh" && installCliThemes || true
 
 # Gegenstück zu install: entfernt das Paket aus pyproject.toml mit pipx (uninstallPackage aus
 # make.lib.sh). Die CLI-Themes bleiben; sie gehören clitheme und anderen Werkzeugen.
 .PHONY: uninstall
-uninstall: ## Befehle von make install entfernen (pipx)
+uninstall: require-cli-libs ## Befehle von make install entfernen (pipx)
 	@source "$${BASH_LIBS}/make.lib.sh" && uninstallPackage "$${WORKSPACE}"
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup); wiederholbar und ohne
-# Rückfrage. Die Tests brauchen Bash, Git und python3 (Theme-Test). setup aktiviert die
-# versionierten Git-Hooks, legt die .venv an, bringt ProjectTools und CLITheme mit den Tags aus
-# .dev-tools.conf.sh nach .tools/. Außerhalb des Checkouts ändert setup nur Paket-Caches und
-# core.hooksPath; die Theme-Dateien des Users legt make install an.
+# Rückfrage. Die Tests brauchen Bash, Git und python3 (Pseudoterminal). setup bringt zuerst
+# ProjectTools und CLITheme mit den Tags aus .dev-tools.conf.sh nach .tools/, legt dann die .venv
+# an und aktiviert die versionierten Git-Hooks. Die Stempel baut ein zweites make in einer eigenen
+# Rezeptzeile: So laufen sie erst nach devtools install, auch mit make -j. Die Umgebung des Rezepts
+# steht schon vor devtools install fest (CLI_LIBS leer im frischen Checkout); die letzte Zeile
+# findet CLITheme darum über clitheme.lib.sh (clilib-path aus .tools/bin im PATH). Außerhalb des Checkouts
+# ändert setup nur Paket-Caches und core.hooksPath; die Theme-Dateien des Users legt make install an.
 .PHONY: setup
-setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in .tools/
+setup: ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in .tools/
+	@$(INSTALL_TOOLS)
+	@$(MAKE) --no-print-directory -s $(SETUP_STAMPS)
 	@git config core.hooksPath .githooks
-	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus "✓" "Git-Hooks aus .githooks aktiv" OK
-	@$(REQUIRE_STARTER) && $(DEV_TOOLS) install
+	@source "$${BASH_LIBS}/clitheme.lib.sh" && printThemeStatus "✓" "Git-Hooks aus .githooks aktiv" OK
+
+# ProjectTools und CLITheme nach .tools/, mit den Tags aus .dev-tools.conf.sh
+INSTALL_TOOLS = $(REQUIRE_STARTER) && $(DEV_TOOLS) install
+# CLITheme in .tools/ braucht das Stempelrezept für seine Statuszeilen (cli.lib.sh). Als
+# order-only-Vorbedingung zählt nur, ob es da ist, nicht sein Alter; fehlt es, etwa bei make build
+# im frischen Checkout, installiert diese Regel die Werkzeuge zuerst, auch mit make -j.
+CLITHEME_TOOL := .tools/bin/clilib-path
+$(CLITHEME_TOOL):
+	@$(INSTALL_TOOLS)
 
 # Stempeldatei: nur setup legt sie an. Sie hängt an den Abhängigkeiten ohne Version
 # (DEPENDENCIES); ein Versionssprung in pyproject.toml macht die Einrichtung nicht veraltet.
@@ -184,14 +226,15 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in 
 # ins Ziel des Links. rm -rf entfernt bei einem Link nur den Link, nie sein Ziel. Mit der .venv
 # geht der Stempel der Abhängigkeiten; er entsteht im selben Rezept neu. Scheitert ein Schritt,
 # scheitert das Rezept, ohne Paketinstallation und ohne Stempel.
-$(VENV_STAMP): $(DEPENDENCIES) $(VENV_PYTHON)
+$(VENV_STAMP): $(DEPENDENCIES) $(VENV_PYTHON) | $(CLITHEME_TOOL)
 	@[[ ! -L $(VENV) ]] && $(VENV_PYTHON) -c '' 2>/dev/null || { \
-		$(REQUIRE_STARTER) && requireCommand "$${PYTHON_BOOTSTRAP}" "PYTHON_BOOTSTRAP=… überschreibt" && \
+		$(REQUIRE_STARTER) && source "$${BASH_LIBS}/apps.lib.sh" && \
+		requireCommand "$${PYTHON_BOOTSTRAP}" "PYTHON_BOOTSTRAP=… überschreibt" && \
 		rm -rf $(VENV) && "$${PYTHON_BOOTSTRAP}" -m venv $(VENV) && devtools tstamp $(DEPENDENCIES) pyproject.toml; }
-	@source "$${BASH_LIBS}/cli.lib.sh" && { $(VENV_PYTHON) -m pip install -q --disable-pip-version-check build || { \
+	@source "$${CLI_LIBS}/cli.lib.sh" && { $(VENV_PYTHON) -m pip install -q --disable-pip-version-check build || { \
 		printThemeStatus "✗" "build nicht installiert: Netz und Paketindex prüfen" ERR >&2; exit 1; }; }
 	@touch "$@"
-	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus "✓" "$(VENV) eingerichtet" OK
+	@source "$${CLI_LIBS}/cli.lib.sh" && printThemeStatus "✓" "$(VENV) eingerichtet" OK
 
 # Leere Regel: Fehlt .venv/bin/python, ist die Einrichtung veraltet, statt dass make mit „keine
 # Regel“ abbricht. Mit Rezept installierte setup erst beim zweiten Aufruf (makefile-conventions).
@@ -204,15 +247,16 @@ $(DEPENDENCIES):
 # Ohne `##`: Fehlt die Einrichtung oder ist sie veraltet, läuft make setup (requireMakeSetup),
 # sonst nichts. Eingerichtet wird weiter nur über setup (worktree_setup).
 .PHONY: require-setup
-require-setup:
+require-setup: require-cli-libs
 	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --hooks .githooks --make "$(MAKE)" $(SETUP_STAMPS)
 
 # Setzt den Checkout zurück; make setup richtet ihn wieder ein. Die Installation beim User
-# (install) und die Git-Konfiguration bleiben.
+# (install) und die Git-Konfiguration bleiben. Ohne CLITheme und ohne make setup, damit clean auch
+# einen kaputten Checkout aufräumt; die Meldung darum bewusst ohne printThemeStatus.
 .PHONY: clean
 clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
 	@rm -rf -- "$${WORKSPACE}/$(VENV)" "$${WORKSPACE}/.tools" "$${WORKSPACE}/dist" "$${WORKSPACE}/build"
-	@source "$${BASH_LIBS}/cli.lib.sh" && printThemeStatus "✓" "Checkout zurückgesetzt, neu einrichten: make setup" OK
+	@echo "  ✓ Checkout zurückgesetzt, neu einrichten: make setup"
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -232,7 +276,7 @@ check: test ## Voller Prüflauf — Doku und alle Bash-Tests
 
 # require-setup zuerst: Es richtet bei Bedarf ein, bevor etwas anläuft.
 .PHONY: test
-test: require-setup require-tools docs-check-only ## Doku prüfen und Bash-Tests ausführen (test/testAll.sh)
+test: require-setup require-cli-libs require-tools docs-check-only ## Doku prüfen und Bash-Tests ausführen (test/testAll.sh)
 	@./test/testAll.sh
 
 .PHONY: docs-check
@@ -260,7 +304,7 @@ test-package: ## BashLib als pip-Paket in temporäre venvs installieren und prü
 .PHONY: build
 build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen und prüfen
 	@rm -rf -- "$${WORKSPACE}/dist"
-	@source "$${BASH_LIBS}/cli.lib.sh" && { out=$$($(VENV_PYTHON) -m build --outdir dist . 2>&1) || { \
+	@source "$${CLI_LIBS}/cli.lib.sh" && { out=$$($(VENV_PYTHON) -m build --outdir dist . 2>&1) || { \
 		printf '%s\n' "$$out" >&2; printThemeStatus "✗" "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }; }
 	@$(REQUIRE_STARTER) && $(DEV_TOOLS) check-dist dist/*
 
@@ -283,7 +327,7 @@ build-check: ## Gebautes Paket wie ein User ohne Klon installieren und aufrufen
 # Ohne `##`: nicht in der Hilfe, läuft als Abhängigkeit von version, tags und tag-*.
 # Bewusst ohne printThemeStatus: precheck meldet gerade, dass BashLib fehlt.
 .PHONY: precheck
-precheck:
+precheck: require-cli-libs
 	@if [[ ! -r "$${BASH_LIBS:-}/version.lib.sh" ]]; then \
 		echo "Achtung: 'BASH_LIBS' fehlt oder enthält keine lesbare version.lib.sh!" >&2; \
 		exit 1; \

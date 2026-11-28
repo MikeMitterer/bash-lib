@@ -13,8 +13,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # assertEquals, assertContains, … und finishTests aus dieser Arbeitskopie
 . "${ROOT}/src/assert.lib.sh"
-# Ein umgebendes make (make check) gibt sonst seine Flags weiter
-unset MAKEFLAGS MAKELEVEL MFLAGS
+# Ein umgebendes make (make check) gibt sonst seine Flags weiter, dazu sein Theme: Ein geerbtes
+# CLITHEME_EXPORT gilt im Makefile, CLI_THEME und der Zähler unten griffen dann nicht.
+unset MAKEFLAGS MAKELEVEL MFLAGS CLITHEME_EXPORT
 # showMakeHeader folgt der Sprache; englisch fest, die deutschen Fälle setzen sie je Aufruf
 unset LANGUAGE LC_ALL LC_MESSAGES
 export LANG=en_US.UTF-8
@@ -393,25 +394,32 @@ assertContains "printMakeHeading" "$(recipe hints)" "Makefile: hints über print
 assertNotContains "showMakeHints" "$(cat "${ROOT}/Makefile")" "Makefile: ohne showMakeHints"
 # BASH_ENV nur für die Anzeige-Targets, als Verweis auf BASH_LIBS: Bash wertet den Wert aus
 # shellcheck disable=SC2016  # Make-Text, wörtlich
-assertEquals 'help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh' \
-    "$(grep -E 'BASH_ENV' "${ROOT}/Makefile" | grep -v '^#')" "Makefile: BASH_ENV nur für help, info und hints, über \${BASH_LIBS}"
+assertEquals 'help info hints: export BASH_ENV := $${CLI_LIBS:+$${BASH_LIBS}/make.lib.sh}' \
+    "$(grep -E 'BASH_ENV' "${ROOT}/Makefile" | grep -v '^#' | grep -v 'env -u BASH_ENV')" \
+    "Makefile: BASH_ENV nur für help, info und hints, über \${BASH_LIBS}, leer ohne CLITheme"
 for name in showMakeHelp showMakeInfo showMakeHints; do
     rc=0; runMake type "${name}"
     assertEquals "1" "${rc}" "make.lib.sh: ${name} entfernt"
 done
-# Ohne clitheme: keine Farben, auch nicht in den Zeilen, die Make selbst ausgibt. In einer
-# Kopie ohne .tools/ (dort legt make setup clitheme ab, und das Makefile stellt es vor den
-# PATH), mit einem PATH ohne clitheme (isolated-path.sh); make kommt aus /usr/bin.
+# Ohne CLITheme (keine cli.lib.sh): make help richtet über make setup ein; fehlt auch der
+# Starter devtools, bricht es mit beiden Meldungen ab, statt farblos weiterzumachen. In einer
+# Kopie ohne .tools/ (dort legt make setup CLITheme ab, und das Makefile stellt es vor den
+# PATH), mit einem PATH ohne clitheme, clilib-path und devtools (isolated-path.sh).
 . "${ROOT}/test/isolated-path.sh"
 noThemeRepo="${work}/no-theme-repo"
 mkdir -p "${noThemeRepo}"
 cp "${ROOT}/Makefile" "${ROOT}/.dev-tools.conf.sh" "${ROOT}/pyproject.toml" "${noThemeRepo}/"
 ln -s "${ROOT}/src" "${noThemeRepo}/src"
-noThemePath="$(isolatedPath "${work}/no-theme-bin" clitheme bash)" || exit 1
-requireMissing "${noThemeRepo}/.tools/bin:${noThemePath}" clitheme
-nocolor="$(env PATH="${noThemePath}" make --no-print-directory -C "${noThemeRepo}" help 2>&1)"
-assertNotContains "${ESC}" "${nocolor}" "make help ohne clitheme: keine Escape-Folgen"
-assertContains "Project:" "${nocolor}" "make help ohne clitheme: läuft"
+noThemePath="$(isolatedPath "${work}/no-theme-bin" "clitheme clilib-path devtools" bash make)" || exit 1
+requireMissing "${noThemeRepo}/.tools/bin:${noThemePath}" clitheme clilib-path devtools
+rc=0
+nocolor="$(env -u CLI_LIBS -u CLITHEME_EXPORT PATH="${noThemePath}" make --no-print-directory -C "${noThemeRepo}" help 2>&1)" || rc=$?
+assertEquals "2" "${rc}" "make help ohne CLITheme und devtools: Exit 2 (Make-Fehler)"
+assertContains "✗ devtools fehlt" "${nocolor}" "make help ohne CLITheme: make setup nennt den fehlenden Starter"
+assertContains "✗ CLITheme fehlt auch nach make setup" "${nocolor}" "make help ohne CLITheme: Abbruch mit Grund"
+assertNotContains "Project:" "${nocolor}" "make help ohne CLITheme: keine Hilfe ohne Theme-Ausgabe"
+# Echte Libs von CLITheme für die Kopien unten: clilib-path aus dem PATH (make test: .tools/bin)
+realClilibPath="$(command -v clilib-path)" || { echo "clilib-path fehlt: make setup" >&2; exit 1; }
 assertContains "→" "$(grep -E '^ +tag-minor ' <<< "${help}")" "make help: tag-minor mit Versionsvorschau"
 # Andere Targets laden make.lib.sh nicht über BASH_ENV
 # shellcheck disable=SC2016  # Make-Text, wörtlich
@@ -443,6 +451,7 @@ ln -s "${ROOT}/src" "${counted}/src"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> %q\nexec %q "$@"\n' "${work}/calls" "$(command -v clitheme)" \
     > "${counted}/.tools/bin/clitheme"
 chmod +x "${counted}/.tools/bin/clitheme"
+ln -s "${realClilibPath}" "${counted}/.tools/bin/clilib-path"
 # Für das README-Beispiel ohne .tools/: derselbe Zähler über PATH
 ln -s "${counted}/.tools/bin" "${work}/count-bin"
 for theme in mono classic; do
@@ -474,6 +483,16 @@ assertEquals "${#first}" "${#second}" "make hints: Umlaut-Beschriftung bündig"
 hostile_dir="${work}/x\$(shell touch pwned) \$(uname)"
 mkdir -p "${hostile_dir}"
 ( cd "${ROOT}" && git ls-files -z | tar --null -T - -cf - ) | tar -xf - -C "${hostile_dir}"
+# Ohne .tools/ startet require-cli-libs make setup in einem zweiten make; das erbt PATH,
+# CLI_LIBS und CLITHEME_EXPORT mit dem Checkout-Pfad. Ein scheiternder Starter hält es kurz.
+mkdir -p "${work}/failing-devtools"
+printf '#!/bin/sh\nexit 1\n' > "${work}/failing-devtools/devtools"
+chmod +x "${work}/failing-devtools/devtools"
+env -u CLITHEME_EXPORT CLI_LIBS="${hostile_dir}/libs" PATH="${work}/failing-devtools:${PATH}" \
+    make --no-print-directory -C "${hostile_dir}" require-cli-libs >/dev/null 2>&1
+assertEquals "" "$(ls -d "${hostile_dir}/pwned" "${work}/pwned" 2>/dev/null)" "Ordner mit \$(shell touch …): make setup aus require-cli-libs führt nichts aus"
+mkdir -p "${hostile_dir}/.tools/bin"
+ln -s "${realClilibPath}" "${hostile_dir}/.tools/bin/clilib-path"
 info="$(env XDG_CONFIG_HOME="${work}/config" make --no-print-directory -C "${hostile_dir}" info 2>&1 | plain)"
 assertEquals "" "$(ls -d "${hostile_dir}/pwned" "${work}/pwned" 2>/dev/null)" "Ordner mit \$(shell touch …): nichts ausgeführt"
 assertContains "PACKAGE                mmit-bashlib" "${info}" "Ordner mit \$(…): PACKAGE aus pyproject.toml gelesen"
@@ -515,7 +534,7 @@ assertEquals "0" "${rc}" "Beispiel: BASH_LIBS mit \$(…) im Pfad, make help Exi
 assertContains "Show this help" "${help}" "Beispiel: BASH_LIBS mit \$(…) im Pfad, Hilfe da"
 created=""
 for entry in "${work}"/*; do
-    case "${entry##*/}" in config|cache|err|setup|setup.*|project|version.out|count-bin|no-theme-bin|no-theme-repo|counted|calls|defaults-*|precheck.err|"it's"*|"libs "*|"x\$(shell"*|*.mk|Makefile) ;; *) created+="${entry##*/} " ;; esac
+    case "${entry##*/}" in config|cache|err|setup|setup.*|project|version.out|count-bin|no-theme-bin|no-theme-repo|counted|calls|failing-devtools|defaults-*|precheck.err|"it's"*|"libs "*|"x\$(shell"*|*.mk|Makefile) ;; *) created+="${entry##*/} " ;; esac
 done
 assertEquals "" "${created}" "nichts aus dem Pfad ausgeführt"
 

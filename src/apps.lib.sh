@@ -19,8 +19,10 @@ readonly __APPS_LIB__="apps.lib.sh";
 
 if [[ "${__OS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/os.lib.sh"; fi
 if [[ "${__LOGGING_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/logging.lib.sh"; fi
-# shellcheck source=SCRIPTDIR/cli.lib.sh
-if [[ "${__CLI_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/cli.lib.sh"; fi
+# shellcheck source=SCRIPTDIR/clitheme.lib.sh
+if [[ "${__CLITHEME_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/clitheme.lib.sh"; fi
+# shellcheck source=SCRIPTDIR/colors.lib.sh
+if [[ "${__COLORS_LIB__:=""}" == "" ]]; then . "${BASH_LIBS}/colors.lib.sh"; fi
 
 # Commandline-Tools die in den Scripts Verwendung finden
 #
