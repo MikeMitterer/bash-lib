@@ -13,8 +13,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # assertEquals, assertContains, … und finishTests aus dieser Arbeitskopie
 . "${ROOT}/src/assert.lib.sh"
-# Ein umgebendes make (make check) gibt sonst seine Flags weiter
-unset MAKEFLAGS MAKELEVEL MFLAGS
+# Ein umgebendes make (make check) gibt sonst seine Flags weiter, dazu sein Theme: Ein geerbtes
+# CLITHEME_EXPORT gilt im Makefile, CLI_THEME und der Zähler unten griffen dann nicht.
+unset MAKEFLAGS MAKELEVEL MFLAGS CLITHEME_EXPORT
 # showMakeHeader folgt der Sprache; englisch fest, die deutschen Fälle setzen sie je Aufruf
 unset LANGUAGE LC_ALL LC_MESSAGES
 export LANG=en_US.UTF-8
