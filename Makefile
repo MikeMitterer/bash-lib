@@ -177,9 +177,10 @@ require-tools:
 ##@ Setup
 
 # Installiert diese Arbeitskopie editierbar mit pipx: die Befehle aus script-files (bin/) zeigen
-# danach auf src/ dieses Checkouts. Die Meldungen von pipx stehen nur bei einem Fehler da. BashLib
-# hat keine Abhängigkeiten aus Git und braucht darum kein devtools exec. Danach legt clitheme
-# install fehlende Theme-Dateien für den User an und nennt sie; vorhandene bleiben.
+# danach auf src/ dieses Checkouts. pipx läuft mit --quiet, seine Meldungen stehen nur bei einem
+# Fehler da. BashLib hat keine Abhängigkeiten aus Git und braucht darum kein devtools exec.
+# Danach legt clitheme install fehlende Theme-Dateien für den User an und nennt sie; vorhandene
+# bleiben.
 # require-main-checkout ist die einzige Vorbedingung; require-cli-libs (bei Bedarf make setup) läuft
 # erst danach als eigene Rezeptzeile, sonst richtete make -j einen Worktree parallel zum Abbruch
 # ein. Die Statuszeile findet CLITheme darum über clitheme.lib.sh: Die Umgebung des Rezepts steht
@@ -188,7 +189,7 @@ require-tools:
 install: require-main-checkout ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
 	@$(MAKE) --no-print-directory -s require-cli-libs
 	@source "$${BASH_LIBS}/apps.lib.sh" && requireCommand pipx "https://pipx.pypa.io"
-	@pipx install --force --editable "$${WORKSPACE}" >/dev/null
+	@pipx install --force --quiet --editable "$${WORKSPACE}"
 	@source "$${BASH_LIBS}/clitheme.lib.sh" && printThemeStatus "✓" "$(PACKAGE_CMDS) aus $${WORKSPACE}" OK
 	@clitheme install
 
@@ -208,7 +209,7 @@ require-main-checkout:
 uninstall: require-cli-libs ## Befehle von make install entfernen (pipx)
 	@source "$${BASH_LIBS}/apps.lib.sh" && requireCommand pipx "https://pipx.pypa.io"
 	@source "$${CLI_LIBS}/cli.lib.sh" && if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE_NAME) '; then \
-		pipx uninstall '$(PACKAGE_NAME)' >/dev/null && printThemeStatus "✓" "$(PACKAGE_NAME) entfernt" OK; \
+		pipx uninstall --quiet '$(PACKAGE_NAME)' && printThemeStatus "✓" "$(PACKAGE_NAME) entfernt" OK; \
 		else printThemeStatus "–" "$(PACKAGE_NAME) nicht installiert" OK; fi
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup); wiederholbar und ohne
@@ -217,8 +218,9 @@ uninstall: require-cli-libs ## Befehle von make install entfernen (pipx)
 # an und aktiviert die versionierten Git-Hooks. Die Stempel baut ein zweites make in einer eigenen
 # Rezeptzeile: So laufen sie erst nach devtools install, auch mit make -j. Die Umgebung des Rezepts
 # steht schon vor devtools install fest (CLI_LIBS leer im frischen Checkout); die letzte Zeile
-# findet CLITheme darum über clitheme.lib.sh (clilib-path aus .tools/bin im PATH). Außerhalb des Checkouts
-# ändert setup nur Paket-Caches und core.hooksPath; die Theme-Dateien des Users legt make install an.
+# findet CLITheme darum über clitheme.lib.sh (clilib-path aus .tools/bin im PATH). Außerhalb des
+# Checkouts ändert setup nur Paket-Caches und core.hooksPath; die Theme-Dateien des Users legt
+# make install an.
 .PHONY: setup
 setup: ## Bereit zum Entwickeln: Git-Hooks, .venv, Werkzeuge in .tools/
 	@$(INSTALL_TOOLS)
