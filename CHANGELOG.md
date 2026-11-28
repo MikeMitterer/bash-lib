@@ -2,6 +2,22 @@
 
 Aus Release-Tags und Conventional Commits erzeugt.
 
+## v0.20.0+261128.1321.22e40 — 2026-11-28
+
+Ausgabe nur noch über CLITheme: src/cli.lib.sh und src/make.lib.sh entfallen (T-96, T-97). Theme-Ausgabe aus cli.lib.sh von CLITheme über clitheme.lib.sh, Makefile-Hilfe aus make.lib.sh von CLITheme; make version und make tags entfallen, die Version steht im Kopf von make help. Setzt CLITheme ab 0.14.0 voraus.
+
+### Inkompatible Änderungen
+
+- Ausgabe im CLI-Theme nur noch aus cli.lib.sh von CLITheme (T-96) (`b0f405b`)
+- make.lib.sh entfällt, Makefile-Ausgabe über die Libs von CLITheme (T-97) (`42bcd64`)
+
+### Fehlerkorrekturen
+
+- \_testMake.sh ohne geerbtes CLITHEME\_EXPORT aus make test (T-96) (`396df20`)
+- setup baut die Stempel nach devtools install, clean ohne CLITheme (T-96, R1-F2, R1-F3) (`1eedfb1`)
+- install nur im Hauptcheckout, README-Beispiel ohne eigenen Kopf (T-97, R1-F2, R1-F3) (`8f08293`)
+- install prüft den Hauptcheckout vor jeder Einrichtung, auch mit make -j (T-97, R2-F1) (`0557d77`)
+
 ## v0.19.0+261127.1553.8152d — 2026-11-27
 
 make setup baut eine tote .venv nach einem Python-Wechsel neu; Tests stellen fehlende Werkzeuge mit isoliertem PATH nach
