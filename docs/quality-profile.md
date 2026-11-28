@@ -48,13 +48,13 @@ Aufteilung.
 
 ```mermaid
 flowchart LR
-    M[Makefile] --> ML[make.lib.sh]
+    M[Makefile] --> ML[make.lib.sh von CLITheme]
+    ML --> C[cli.lib.sh von CLITheme]
+    M --> V[version.lib.sh]
     S[Skripte] --> T[tools.lib.sh]
-    ML --> T
-    ML --> CT[clitheme.lib.sh]
-    T --> CT
+    T --> CT[clitheme.lib.sh]
     T --> P[colors.lib.sh]
-    CT --> C[cli.lib.sh von CLITheme]
+    CT --> C
 ```
 
 | Ort | Gehört dorthin |
@@ -62,7 +62,6 @@ flowchart LR
 | `clitheme.lib.sh` | bindet die Ausgabe im CLI-Theme aus `cli.lib.sh` von CLITheme ein; nur dort steht die Meldung, wenn CLITheme fehlt |
 | `colors.lib.sh` | feste Farbpalette |
 | `tools.lib.sh` | Allzweck-Helfer; lädt die Grundbibliotheken |
-| `make.lib.sh` | Hilfe, Hinweise und Installation für Makefiles |
 | `Makefile` | Einstiegspunkte; Abläufe liegen in Bibliotheken oder ProjectTools |
 | `bin/` | Befehle des Pakets (`bashlib`, `bashlib-path`) als Bash-Skripte ohne Python-Starter; `bashlib-path` auch unter Bash 3.2 |
 | `python/bashlib/` | nur `lib_dir()` für Python-Werkzeuge, die BashLib als Abhängigkeit haben |
@@ -116,7 +115,7 @@ Abläufe aus.
 
 ## Fehler und Ausgaben
 
-Vorbild sind `requireCommand`, `installEditablePackage` und `ensurePythonVenv`:
+Vorbild sind `requireCommand` und `ensurePythonVenv`:
 
 - **Form:** `printThemeStatus "✗" … ERR` mit dem Befund, darunter `printThemeHint`
   mit dem nächsten Schritt; beides auf stderr.
@@ -154,7 +153,6 @@ ihre Zeile im README. Das ist eine Konvention; kein Werkzeug prüft es.
 | Ausnahme | Grund steht in |
 |---|---|
 | `make tag-*` zeigt nur stderr von `changelog --commit` | Kommentar am Rezept im `Makefile` |
-| `clitheme install` in `make install` scheitert nie | Kommentar am Target `install` im `Makefile` |
 | `make test-package` ist nicht Teil von `make check` | Kommentar am Target im `Makefile` |
 | `# shellcheck disable=…` | Begründung an der jeweiligen Stelle |
 

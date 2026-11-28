@@ -14,7 +14,7 @@ readonly __CLITHEME_LIB__="clitheme.lib.sh"
 #
 # Für Agenten (bashlib --skill):
 #     Zweck:   Ausgabe im CLI-Theme aus cli.lib.sh von CLITheme einbinden (printThemeHeading, printThemeRow, printThemeValue, printThemeHint, printThemeStatus, usageLine); bricht ohne CLITheme mit Installationsbefehl ab
-#     Wann:    ein Skript braucht nur die Theme-Ausgabe ohne die übrigen Helfer; tools.lib.sh, apps.lib.sh und make.lib.sh binden sie selbst ein
+#     Wann:    ein Skript braucht nur die Theme-Ausgabe ohne die übrigen Helfer; tools.lib.sh und apps.lib.sh binden sie selbst ein
 #     Wichtig: CLI_LIBS, CLITHEME_INSTALL
 #
 # Einbinden:
@@ -25,8 +25,8 @@ readonly __CLITHEME_LIB__="clitheme.lib.sh"
 readonly CLITHEME_INSTALL="pipx install git+https://github.com/MikeMitterer/python-clitheme.git"
 
 if [[ -z "${__CLITHEME_CLI_LIB__:-}" ]]; then
-    # clilib-path ist ein Bash-Skript: ohne BASH_ENV, denn lädt BASH_ENV make.lib.sh (Makefile),
-    # käme jede Bash wieder hierher und startete clilib-path erneut, ohne Ende.
+    # clilib-path ist ein Bash-Skript: ohne BASH_ENV, denn lädt BASH_ENV eine Datei, die hierher
+    # führt (etwa im Makefile), käme jede Bash wieder hierher und startete clilib-path erneut.
     CLI_LIBS="${CLI_LIBS:-$(BASH_ENV='' clilib-path 2>/dev/null)}"
     if [[ -z "${CLI_LIBS}" || ! -r "${CLI_LIBS}/cli.lib.sh" ]]; then
         printf '  ✗ CLITheme fehlt: keine cli.lib.sh unter CLI_LIBS oder clilib-path\n       %s\n' \

@@ -22,8 +22,8 @@ CLI_THEME=ocean ./mein-skript.sh --help
 ## Woher die Ausgabe kommt
 
 `clitheme.lib.sh` sucht `cli.lib.sh` in `CLI_LIBS`, sonst im Ordner, den
-`clilib-path` nennt, und bindet es ein. `tools.lib.sh`, `apps.lib.sh` und
-`make.lib.sh` binden `clitheme.lib.sh` selbst ein.
+`clilib-path` nennt, und bindet es ein. `tools.lib.sh` und `apps.lib.sh`
+binden `clitheme.lib.sh` selbst ein.
 
 Die Helfer (`printThemeHeading`, `printThemeRow`, `printThemeValue`,
 `printThemeOption`, `printThemeExample`, `printThemeHint`, `printThemeStatus`,

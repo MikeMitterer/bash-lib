@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------------------
-# _testVersionTools.sh — semVerNext, gitListReleaseTags, showProjectVersion und
-# showReleaseTags mit echtem git; dazu make help, version und tags
+# _testVersionTools.sh — semVerNext und gitListReleaseTags mit echtem git; dazu die
+# Version im Kopf von make help
 #
 # Legt Wegwerf-Repos mit VERSION-Datei und Tags an. Bindet src/ dieser
 # Arbeitskopie ein, nicht die Bibliotheken unter BASH_LIBS.
@@ -36,14 +36,14 @@ makeRepo() {
     git -C "${repo}" commit -q -m "init"
 }
 
-# Führt $2… nach dem Einbinden von make.lib.sh in ${work}/$1 aus, ohne Farben.
+# Führt $2… nach dem Einbinden von version.lib.sh in ${work}/$1 aus, ohne Farben.
 # Setzt rc und out (stdout und stderr).
 runIn() {
     local dir="${work}/$1"
     shift
     rc=0
     out="$(cd "${dir}" && NO_COLOR=1 XDG_CONFIG_HOME="${work}/config" BASH_LIBS="${ROOT}/src" \
-        bash -c '. "${BASH_LIBS}/make.lib.sh" >/dev/null 2>&1; "$@"' _ "$@" 2>&1)" || rc=$?
+        bash -c '. "${BASH_LIBS}/version.lib.sh" >/dev/null 2>&1; "$@"' _ "$@" 2>&1)" || rc=$?
 }
 
 echo
@@ -105,53 +105,22 @@ assertEquals "2" "${rc}" "Anzahl keine Zahl: Exit 2"
 runIn empty gitListReleaseTags 3
 assertEquals "2" "${rc}" "kein Git-Repo: Exit 2"
 
-echo
-echo "showProjectVersion und showReleaseTags"
-echo
-
-runIn tags showProjectVersion
-assertContains "Version                0.3.0" "${out}" "Version aus der Versionsdatei"
-assertContains "Release-Tag            v0.10.0" "${out}" "Release-Tag über gitReleaseTag"
-runIn next showProjectVersion
-assertContains "Release-Tag            kein Release-Tag" "${out}" "ohne Tag: kein Release-Tag"
-runIn empty showProjectVersion auto "${work}/empty"
-assertContains "Version                keine Versionsdatei" "${out}" "ohne Versionsdatei: Grund statt Version"
-
-runIn tags showReleaseTags
-assertContains "v0.2.0+261101.1200.abcde  Zweites Release" "${out}" "Tag und Nachricht in einer Zeile"
-assertContains "v0.10.0                   Zehntes Release" "${out}" "Spalte so breit wie der längste Tag"
-assertNotContains "deploy-2026-11" "${out}" "andere Tags fehlen"
-runIn next showReleaseTags
-assertContains "keine Release-Tags" "${out}" "ohne Tag: Hinweis"
-runIn tags showReleaseTags x
-assertEquals "2" "${rc}" "ungültige Anzahl: Exit 2"
-
 # tools.lib.sh bindet version.lib.sh ein; ein zweites . ohne Guard darf nicht abbrechen
 runIn next bash -c 'set -e; . "${BASH_LIBS}/version.lib.sh"; echo weiter'
 assertEquals "0" "${rc}" "version.lib.sh nach tools.lib.sh erneut eingebunden: Exit 0"
 assertEquals "weiter" "${out}" "version.lib.sh erneut eingebunden: Skript läuft weiter"
 
 echo
-echo "make help, version und tags"
+echo "make help: Version im Kopf"
 echo
 
-# Ohne Farbcodes; ROOT ist BashLib selbst mit echtem Tag und pyproject.toml
+# Ohne Farbcodes; ROOT ist BashLib selbst mit pyproject.toml. Die Version steht nur im Kopf der
+# Hilfe; make version und make tags gibt es nicht mehr.
 plain() { sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g'; }
 ver="$(cd "${ROOT}" && BASH_LIBS="${ROOT}/src" bash -c '. src/version.lib.sh; readProjectVersion')"
 help="$(make --no-print-directory -C "${ROOT}" help 2>&1 | plain)"
-for bump in major minor patch; do
-    next="$(cd "${ROOT}" && bash -c '. src/version.lib.sh; semVerNext "$1"' _ "${bump}")"
-    assertContains "${ver} → ${next}" "$(grep -E "^ +tag-${bump} " <<< "${help}")" "help: tag-${bump} zeigt ${ver} → ${next}"
-done
-assertNotContains "{major}" "${help}" "help: kein Platzhalter übrig"
-
-version="$(make --no-print-directory -C "${ROOT}" version 2>&1 | plain)"
-assertContains "Version                ${ver}" "${version}" "make version: Version"
-assertContains "Release-Tag            $(git -C "${ROOT}" describe --tags --abbrev=0 --match 'v[0-9]*')" \
-    "${version}" "make version: Release-Tag"
-
-tags="$(make --no-print-directory -C "${ROOT}" tags 2>&1 | plain)"
-assertEquals "$(git -C "${ROOT}" tag -l 'v[0-9]*' | wc -l | awk '{print ($1 > 10) ? 10 : $1}')" \
-    "$(grep -cE '^ +v[0-9]' <<< "${tags}")" "make tags: höchstens 10 Release-Tags"
+assertContains " $(basename "${ROOT}") ${ver}" "$(grep -E '^(Project|Projekt): ' <<< "${help}")" "help: Kopf mit Projekt und Version"
+assertNotContains "{major}" "${help}" "help: kein Platzhalter"
+assertEquals "" "$(grep -E '^ +(version|tags) ' <<< "${help}")" "help: keine Targets version und tags"
 
 finishTests

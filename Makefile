@@ -83,18 +83,16 @@ $(shell devtools tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
 # Liste der Makefiles unausgewertet über die Umgebung (siehe Standard-Header)
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so steht
-# jede Ausgabezeile als eigener Befehl da. Bash wertet BASH_ENV aus: darum der Verweis
-# auf BASH_LIBS statt des Pfads, ein $(…) im Checkout-Pfad bleibt Text. Leer, solange
-# CLITheme in .tools/ fehlt: make.lib.sh bräche sonst schon in require-cli-libs ab.
-help info hints: export BASH_ENV := $${CLI_LIBS:+$${BASH_LIBS}/make.lib.sh}
+# make.lib.sh von CLITheme (samt cli.lib.sh) in jeder Rezeptzeile; so steht jede Ausgabezeile
+# als eigener Befehl da. Bash wertet BASH_ENV aus: darum der Verweis auf CLI_LIBS statt des
+# Pfads, ein $(…) im Checkout-Pfad bleibt Text. Leer, solange CLITheme in .tools/ fehlt.
+help info hints: export BASH_ENV := $${CLI_LIBS:+$${CLI_LIBS}/make.lib.sh}
 help info hints: require-cli-libs
 
-# {major}, {minor} und {patch} füllt showMakeTargets mit der Version davor und danach.
+# Kopf mit Projektname und Version (readProjectVersion aus version.lib.sh dieses Checkouts)
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@showMakeHeader "$${PROJECT_NAME}"
-	@showMakeTargets $${HELP_FILES}
+	@showMakeTargets "$${PROJECT_NAME} $$(source "$${BASH_LIBS}/version.lib.sh" && readProjectVersion)" $${HELP_FILES}
 
 # Repo-Adresse (origin als https) und letzter Release-Tag (v…, kein deploy-Tag) aus
 # repo-info (ProjectTools). Die Ausgabe enthält nur erlaubte Zeichen, auch der Ersatz
@@ -113,45 +111,45 @@ PACKAGE_CMD  = $(firstword $(PACKAGE_CMDS))
 NO_PACKAGE   := nicht lesbar (pyproject.toml, [project] name)
 PACKAGE      = $(or $(PACKAGE_NAME),$(NO_PACKAGE))
 
-# Den Werkzeugstand gibt devtools status je Werkzeug als Name und Wert aus; printMakeValue
+# Den Werkzeugstand gibt devtools status je Werkzeug als Name und Wert aus; printThemeValue
 # stellt ihn in dieselben Spalten wie die Werte darüber.
 TOOLS_STATUS = $(DEV_TOOLS) status 2>/dev/null | while read -r name value; do \
-	[[ -z "$$name" ]] || printMakeValue "$$name" "$$value"; done
+	[[ -z "$$name" ]] || printThemeValue "$$name" "$$value"; done
 
 .PHONY: info
 info: ## Umgebungsvariablen anzeigen
 	@echo
-	@printMakeValue PROJECT_NAME "$${PROJECT_NAME}"
-	@printMakeValue WORKSPACE    "$${WORKSPACE}"
-	@printMakeValue BASH_LIBS    "$${BASH_LIBS}"
-	@printMakeValue CLI_LIBS     "$${CLI_LIBS}"
-	@printMakeValue PACKAGE      '$(PACKAGE)'
-	@printMakeValue VERSION      "$$(readProjectVersion 2>/dev/null || echo 'keine Versionsdatei')"
-	@printMakeValue THEME        "$${THEME_NAME:-ohne clitheme (clitheme export)}"
+	@printThemeValue PROJECT_NAME "$${PROJECT_NAME}"
+	@printThemeValue WORKSPACE    "$${WORKSPACE}"
+	@printThemeValue BASH_LIBS    "$${BASH_LIBS}"
+	@printThemeValue CLI_LIBS     "$${CLI_LIBS}"
+	@printThemeValue PACKAGE      '$(PACKAGE)'
+	@printThemeValue VERSION      "$$(source "$${BASH_LIBS}/version.lib.sh" && readProjectVersion 2>/dev/null || echo 'keine Versionsdatei')"
+	@printThemeValue THEME        "$${THEME_NAME:-ohne clitheme (clitheme export)}"
 	@echo
-	@set -o pipefail; $(TOOLS_STATUS) || printMakeValue "Werkzeugstand" "nicht abrufbar: devtools fehlt (make setup nennt den Installationsbefehl)"
+	@set -o pipefail; $(TOOLS_STATUS) || printThemeValue "Werkzeugstand" "nicht abrufbar: devtools fehlt (make setup nennt den Installationsbefehl)"
 	@echo
 
 # Die Make-Werte in den Zeilen sind oben auf erlaubte Zeichen geprüft.
 .PHONY: hints
 hints: ## Nützliche Links und Hinweise anzeigen
-	@printMakeHeading "Alltag"
-	@printMakeValue   "Neuer Checkout" "make setup"
-	@printMakeValue   "Vor dem Commit" "make check"
-	@printMakeHeading "BashLib in anderen Projekten"
-	@printMakeValue   "Paket"          '$(PACKAGE)$(if $(PACKAGE_CMD), (Befehl $(PACKAGE_CMD)))'
-	@printMakeValue   "Im Projekt"     "BASHLIB_* in .dev-tools.conf.sh, dann make setup"
-	@printMakeValue   "Ohne Klon"      "$(if $(filter https://%,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
-	@printMakeValue   "Arbeitskopie"   "pipx install -e $${WORKSPACE_SQ}"
-	@printMakeValue   "Umgebung"       'export BASH_LIBS=$$(bashlib-path)'
-	@printMakeHeading "ProjectTools (docs-check, status, changelog, tag-version)"
-	@printMakeValue   "Einrichten"     "make setup"
-	@printMakeHeading "CLITheme (Farben und Abstände der Ausgabe)"
-	@printMakeValue   "Einrichten"     "make setup"
-	@printMakeValue   "Themes anlegen" "make install (ruft clitheme install)"
-	@printMakeValue   "Auswahl"        "export CLI_THEME=ocean"
-	@printMakeHeading "Links"
-	@printMakeValue   "Repository"     '$(REPO_URL)'
+	@printThemeHeading "Alltag"
+	@printThemeValue   "Neuer Checkout" "make setup"
+	@printThemeValue   "Vor dem Commit" "make check"
+	@printThemeHeading "BashLib in anderen Projekten"
+	@printThemeValue   "Paket"          '$(PACKAGE)$(if $(PACKAGE_CMD), (Befehl $(PACKAGE_CMD)))'
+	@printThemeValue   "Im Projekt"     "BASHLIB_* in .dev-tools.conf.sh, dann make setup"
+	@printThemeValue   "Ohne Klon"      "$(if $(filter https://%,$(REPO_URL)),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(REPO_URL))"
+	@printThemeValue   "Arbeitskopie"   "pipx install -e $${WORKSPACE_SQ}"
+	@printThemeValue   "Umgebung"       'export BASH_LIBS=$$(bashlib-path)'
+	@printThemeHeading "ProjectTools (docs-check, status, changelog, tag-version)"
+	@printThemeValue   "Einrichten"     "make setup"
+	@printThemeHeading "CLITheme (Farben und Abstände der Ausgabe)"
+	@printThemeValue   "Einrichten"     "make setup"
+	@printThemeValue   "Themes anlegen" "make install (ruft clitheme install)"
+	@printThemeValue   "Auswahl"        "export CLI_THEME=ocean"
+	@printThemeHeading "Links"
+	@printThemeValue   "Repository"     '$(REPO_URL)'
 	@echo
 
 # ─── Werkzeuge ───────────────────────────────────────────────────────────────
@@ -178,21 +176,40 @@ require-tools:
 
 ##@ Setup
 
-# Installiert diese Arbeitskopie editierbar mit pipx (installEditablePackage aus
-# make.lib.sh): die Befehle aus script-files (bin/) zeigen danach auf src/ dieses
-# Checkouts. BashLib hat keine Abhängigkeiten aus Git und braucht darum kein devtools exec.
-# Danach legt clitheme install fehlende Theme-Dateien für den User an (installCliThemes);
-# das scheitert nie, ohne Themes bleibt die Ausgabe farblos.
+# Installiert diese Arbeitskopie editierbar mit pipx: die Befehle aus script-files (bin/) zeigen
+# danach auf src/ dieses Checkouts. Die Meldungen von pipx stehen nur bei einem Fehler da. BashLib
+# hat keine Abhängigkeiten aus Git und braucht darum kein devtools exec. Danach legt clitheme
+# install fehlende Theme-Dateien für den User an und nennt sie; vorhandene bleiben.
+# require-main-checkout ist die einzige Vorbedingung; require-cli-libs (bei Bedarf make setup) läuft
+# erst danach als eigene Rezeptzeile, sonst richtete make -j einen Worktree parallel zum Abbruch
+# ein. Die Statuszeile findet CLITheme darum über clitheme.lib.sh: Die Umgebung des Rezepts steht
+# schon vor require-cli-libs fest.
 .PHONY: install
-install: require-cli-libs ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
-	@source "$${BASH_LIBS}/make.lib.sh" && installEditablePackage "$${WORKSPACE}"
-	@source "$${BASH_LIBS}/make.lib.sh" && installCliThemes || true
+install: require-main-checkout ## Befehle aus dieser Arbeitskopie (pipx, editierbar) und CLI-Themes
+	@$(MAKE) --no-print-directory -s require-cli-libs
+	@source "$${BASH_LIBS}/apps.lib.sh" && requireCommand pipx "https://pipx.pypa.io"
+	@pipx install --force --editable "$${WORKSPACE}" >/dev/null
+	@source "$${BASH_LIBS}/clitheme.lib.sh" && printThemeStatus "✓" "$(PACKAGE_CMDS) aus $${WORKSPACE}" OK
+	@clitheme install
 
-# Gegenstück zu install: entfernt das Paket aus pyproject.toml mit pipx (uninstallPackage aus
-# make.lib.sh). Die CLI-Themes bleiben; sie gehören clitheme und anderen Werkzeugen.
+# Ohne `##`: install nur im Hauptcheckout (makefile-conventions, install und uninstall). pipx merkt
+# sich den Ordner, ein Worktree verschwindet nach dem Aufräumen; dort steht der Befehl für den
+# Hauptcheckout da, bevor irgendetwas eingerichtet wird.
+.PHONY: require-main-checkout
+require-main-checkout:
+	@main=$$(git rev-parse --path-format=absolute --git-common-dir); \
+	if [[ "$$(git rev-parse --path-format=absolute --git-dir)" != "$$main" ]]; then \
+		echo "  ✗ make install nur im Hauptcheckout, nicht in einem Worktree:" >&2; \
+		printf '    make -C %q install\n' "$${main%/.git}" >&2; exit 1; fi
+
+# Gegenstück zu install: entfernt das Paket aus pyproject.toml mit pipx; ist es nicht installiert,
+# sagt es das. Die CLI-Themes bleiben; sie gehören clitheme und anderen Werkzeugen.
 .PHONY: uninstall
 uninstall: require-cli-libs ## Befehle von make install entfernen (pipx)
-	@source "$${BASH_LIBS}/make.lib.sh" && uninstallPackage "$${WORKSPACE}"
+	@source "$${BASH_LIBS}/apps.lib.sh" && requireCommand pipx "https://pipx.pypa.io"
+	@source "$${CLI_LIBS}/cli.lib.sh" && if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE_NAME) '; then \
+		pipx uninstall '$(PACKAGE_NAME)' >/dev/null && printThemeStatus "✓" "$(PACKAGE_NAME) entfernt" OK; \
+		else printThemeStatus "–" "$(PACKAGE_NAME) nicht installiert" OK; fi
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup); wiederholbar und ohne
 # Rückfrage. Die Tests brauchen Bash, Git und python3 (Pseudoterminal). setup bringt zuerst
@@ -244,11 +261,13 @@ $(VENV_PYTHON): ;
 $(DEPENDENCIES):
 	@$(REQUIRE_STARTER) && devtools tstamp "$@" pyproject.toml
 
-# Ohne `##`: Fehlt die Einrichtung oder ist sie veraltet, läuft make setup (requireMakeSetup),
-# sonst nichts. Eingerichtet wird weiter nur über setup (worktree_setup).
+# Ohne `##`: Fehlt die Einrichtung oder ist sie veraltet, läuft make setup, sonst nichts
+# (Rezept aus makefile-conventions, ohne Bash-Lib). Eingerichtet wird weiter nur über setup
+# (worktree_setup).
 .PHONY: require-setup
-require-setup: require-cli-libs
-	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --hooks .githooks --make "$(MAKE)" $(SETUP_STAMPS)
+require-setup:
+	@$(MAKE) --no-print-directory --question $(SETUP_STAMPS) 2>/dev/null || \
+		$(MAKE) --no-print-directory setup
 
 # Setzt den Checkout zurück; make setup richtet ihn wieder ein. Die Installation beim User
 # (install) und die Git-Konfiguration bleiben. Ohne CLITheme und ohne make setup, damit clean auch
@@ -318,32 +337,20 @@ build-check: ## Gebautes Paket wie ein User ohne Klon installieren und aufrufen
 
 # Nach versioning-conventions (templates/versioning.mk): Die Version steht in
 # pyproject.toml; gelesen wird sie über version.lib.sh dieses Checkouts
-# (readProjectVersion, semVerNext für {major}/{minor}/{patch} in help). Bump,
-# Tag und Vorspulen macht tag-version (ProjectTools), das semVerBump aus
-# dieser BashLib nutzt (BASH_LIBS oben); das Rezept steht am Ende des Abschnitts.
+# (readProjectVersion, im Kopf von make help), den letzten Release-Tag nennt make
+# hints. Bump, Tag und Vorspulen macht tag-version (ProjectTools), das semVerBump
+# aus dieser BashLib nutzt (BASH_LIBS oben); das Rezept steht am Ende des Abschnitts.
 
 ##@ Versionierung
 
-# Ohne `##`: nicht in der Hilfe, läuft als Abhängigkeit von version, tags und tag-*.
+# Ohne `##`: nicht in der Hilfe, läuft als Abhängigkeit von tag-*.
 # Bewusst ohne printThemeStatus: precheck meldet gerade, dass BashLib fehlt.
 .PHONY: precheck
-precheck: require-cli-libs
+precheck:
 	@if [[ ! -r "$${BASH_LIBS:-}/version.lib.sh" ]]; then \
 		echo "Achtung: 'BASH_LIBS' fehlt oder enthält keine lesbare version.lib.sh!" >&2; \
 		exit 1; \
 	fi
-
-.PHONY: version
-version: precheck ## Version aus pyproject.toml und Release-Tag anzeigen
-	@echo
-	@source "$${BASH_LIBS}/make.lib.sh" && showProjectVersion
-	@echo
-
-.PHONY: tags
-tags: precheck ## Letzte 10 Release-Tags mit Nachricht anzeigen
-	@echo
-	@source "$${BASH_LIBS}/make.lib.sh" && showReleaseTags 10
-	@echo
 
 # Sprache von CHANGELOG.md, unabhängig von der Locale der Shell (changelog folgt
 # sonst LANG; unter C.UTF-8 käme Englisch). Überschreiben: make … CHANGELOG_LANGUAGE=en
@@ -355,9 +362,9 @@ changelog: require-tools ## CHANGELOG.md aus Tags und Commits schreiben, ohne Co
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --generate
 
 .PHONY: tag-major tag-minor tag-patch
-tag-major: ## Major {major}, inkompatibel  [MSG="..."]
-tag-minor: ## Minor {minor}, neue Funktion  [MSG="..."]
-tag-patch: ## Patch {patch}, Fehlerbehebung  [MSG="..."]
+tag-major: ## Major-Release, inkompatibel  [MSG="..."]
+tag-minor: ## Minor-Release, neue Funktion  [MSG="..."]
+tag-patch: ## Patch-Release, Fehlerbehebung  [MSG="..."]
 
 # Version heben und lokal taggen, CHANGELOG.md committen, develop vorspulen; alles nur
 # lokal, veröffentlicht wird mit git push --follow-tags. Prüfung (nur auf master, develop

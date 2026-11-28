@@ -61,14 +61,14 @@ auch der pre-commit-Hook den vorgemerkten Stand. Der Hook verlinkt `.venv` und
 laden, stehen mit Grund in `KNOWN_SKILL_NAMES`.
 
 `make install` installiert die Arbeitskopie editierbar mit pipx
-(`installEditablePackage` aus `make.lib.sh`); die Befehle des Pakets zeigen
-danach auf `src/`. Danach legt es mit `clitheme install` fehlende
+(`pipx install --force --editable`, Rezept aus makefile-conventions); die Befehle des Pakets zeigen
+danach auf `src/`. Es läuft nur im Hauptcheckout; in einem Worktree bricht es ab und nennt den
+Befehl mit dem Pfad des Hauptcheckouts, denn pipx merkt sich den Ordner. Danach legt es mit `clitheme install` fehlende
 CLI-Theme-Dateien an, aus denen `cli.lib.sh` von CLITheme das Theme nimmt; vorhandene
-bleiben unverändert. Scheitert `clitheme install`, endet `make install`
-trotzdem erfolgreich, und die Ausgabe der Skripte bleibt ohne Farben. Nach einem Update erneut aufrufen, denn neue Befehle legt
+bleiben unverändert. Scheitert `clitheme install`, scheitert auch `make install`. Nach einem Update erneut aufrufen, denn neue Befehle legt
 pipx nur beim Installieren an. `make uninstall` entfernt das Paket wieder
-(`uninstallPackage`); die CLI-Themes bleiben. `test/_testMakeInstall.sh` prüft beide Funktionen
-und Targets mit einem nachgebauten pipx, `require-tools` mit einem devtools,
+(`pipx uninstall`); die CLI-Themes bleiben. `test/_testMakeInstall.sh` prüft beide
+Targets mit einem nachgebauten pipx in einer Kopie als Hauptcheckout samt verknüpftem Worktree, `require-tools` mit einem devtools,
 dessen Prüfung scheitert (einmal `make setup`, dann erneut prüfen), und die
 Zeilenbreite von `make help`.
 
@@ -105,11 +105,9 @@ Außerdem
 prüft es `gitReleaseTag`: Ein Tag wie `deploy-2026-11` näher am Commit zählt
 nicht, `gitVersion`, `semVerWithDate`, `gitDockerTag` und `getPackageName`
 nehmen den v-Tag. `test/_testMakeTag.sh` prüft dasselbe für `make hints`
-(Installationsbefehl) und `make version` (Release-Tag).
-`test/_testVersionTools.sh` prüft `semVerNext`, `gitListReleaseTags`,
-`showProjectVersion` und `showReleaseTags` gegen echte Git-Repos, dazu die
-Vorschau `{major}`, `{minor}` und `{patch}` in `make help` sowie `make version`
-und `make tags`.
+(Installationsbefehl mit dem Release-Tag).
+`test/_testVersionTools.sh` prüft `semVerNext` und `gitListReleaseTags` gegen
+echte Git-Repos, dazu die Version im Kopf von `make help`.
 Es bindet
 `src/version.lib.sh` der eigenen Arbeitskopie ein, nicht die unter
 `BASH_LIBS`, und blendet die globale Git-Konfiguration aus.
@@ -142,19 +140,19 @@ BashLib testet nur, wie es sie einbindet.
 nachgebautem Starter `devtools` (installiert, scheitert, fehlt); dabei bleibt
 `XDG_CONFIG_HOME` leer. Dazu prüft es die Theme-Dateien von `make install`
 mit nachgebautem `pipx` und dem echten `clitheme` in eigenem
-`XDG_CONFIG_HOME`, auch mit scheiterndem `clitheme install`. Die Themes legt
-`installCliThemes` aus `make.lib.sh` an.
+`XDG_CONFIG_HOME`, auch mit scheiterndem `clitheme install`.
 
-`test/_testMake.sh` prüft `make.lib.sh` (`showMakeHeader`, `showMakeTargets`, `printMakeHeading`,
-`printMakeValue`, `requireMakeSetup` mit einem `make setup`, das einrichtet, scheitert oder den
-Stempel auslässt, in einem Wegwerf-Repo) mit
-denselben Fällen wie `make-help` und `rows` in CLITheme, dazu `make help`, `make info`, `make hints` und das Minimal-Makefile aus
-dem README in einem Ordner `it's $(uname)`.
+`test/_testMake.sh` prüft, wie das Makefile `make.lib.sh` und `cli.lib.sh` von
+CLITheme einbindet: `make help`, `make info` und `make hints`, das Theme einmal
+je make-Lauf, `make help` ohne CLITheme, Checkout-Pfade mit `$(…)` (auch in dem
+`make setup`, das `require-cli-libs` startet) und das Makefile-Beispiel aus dem
+README in einem Ordner `it's $(uname)`. Die Ausgabefunktionen selbst prüft
+CLITheme.
 
 `test/_testLibLayout.sh` prüft die Aufteilung: welche Funktion in welcher
 Bibliothek steht, dass ein Skript mit nur `tools.lib.sh` alle bisherigen
-Funktionen außer `isLocalPortOpen` und denen aus `make.lib.sh` findet, `make.lib.sh`
-die Versionsanzeige samt Ausgabe, aber ohne Allzweck-Helfer mitbringt, `clitheme.lib.sh` und
+Funktionen außer `isLocalPortOpen` findet, die Funktionen der früheren `make.lib.sh`
+fehlen, `clitheme.lib.sh` und
 `colors.lib.sh` allein einbindbar sind,
 ein zweites Einbinden ohne Guard nicht abbricht und das Einbinden ohne CLITheme
 (kein `CLI_LIBS`, kein `clilib-path`) mit einer Meldung samt Installationsbefehl abbricht.
@@ -225,7 +223,7 @@ wie ein User ohne Klon.
 ## Version und Release
 
 Die Version steht nur in `pyproject.toml` (`version = "X.Y.Z"`); das
-Makefile liest sie mit `readProjectVersion` (`make version`). Ein Release
+Makefile liest sie mit `readProjectVersion` (Kopf von `make help`). Ein Release
 entsteht nach der Abnahme auf `master` mit
 
 ```bash
@@ -273,9 +271,8 @@ Danach die Tabelle der Bibliotheken im README ergänzen.
 
 Ausgaben bauen auf den Theme-Helfern aus `cli.lib.sh` von CLITheme auf (über `clitheme.lib.sh`)
 (`printThemeHeading`, `printThemeRow`, `printThemeValue`, `themeMark`), nicht
-auf eigenen Farben oder Spalten. Namen folgen den vorhandenen: `show<Gegenstand>`
-für einen ganzen Block (`showReleaseTags`, `showMakeTargets`), `printTheme<Teil>`
-für eine Zeile, in `make.lib.sh` `printMake<Teil>` (`printMakeValue`).
+auf eigenen Farben oder Spalten. BashLib liefert Daten (`readProjectVersion`,
+`gitListReleaseTags` …); Ausgabefunktionen für Makefiles gehören nach CLITheme.
 
 ## Sicherheit und Qualität
 

@@ -66,7 +66,7 @@ gitReleaseTag() {
 # Gibt die Release-Tags eines Repos als Daten aus, neueste zuerst: je Zeile
 # Tag, Tabulator, Nachricht (bei annotierten Tags deren erste Zeile, sonst die
 # Commit-Nachricht). Nur Tags v<Ziffer>…, wie bei gitReleaseTag. Ohne
-# Formatierung; die Anzeige im CLI-Theme macht showReleaseTags (make.lib.sh).
+# Formatierung; anzeigen kann sie der Aufrufer über die Helfer von CLITheme.
 #
 # Usage:
 #      gitListReleaseTags | while IFS=$'\t' read -r tag msg; do …; done
