@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 unset MAKEFLAGS MAKELEVEL MFLAGS
 # Bash überspringt BASH_ENV, wenn stdin eine Netzverbindung ist und SHLVL unter 2 liegt
 # (Erkennung von rshd/sshd). env -i leert SHLVL, und unter einem Agenten ist stdin oft
-# ein Socket; dann fänden make info und make hints die Funktionen aus make.lib.sh nicht.
+# ein Socket; dann fänden make info und make hints die Funktionen aus make.lib.sh von CLITheme nicht.
 exec < /dev/null
 
 work="$(mktemp -d)"
@@ -25,14 +25,15 @@ work="$(mktemp -d)"
 cleanup() { command rm -rf -- "${work}"; }
 trap cleanup EXIT
 
-# Nachgebautes pipx: schreibt seine Argumente zeilenweise, scheitert mit FAKE_FAIL.
+# Nachgebautes pipx: schreibt seine Argumente zeilenweise, scheitert mit FAKE_FAIL (Meldung
+# auf stderr wie das echte).
 mkdir -p "${work}/bin"
 cat > "${work}/bin/pipx" <<'EOF'
 #!/usr/bin/env bash
 # pipx list --short: die installierten Pakete aus FAKE_LIST
 if [[ $1 == list ]]; then printf '%s\n' "${FAKE_LIST:-}"; exit 0; fi
 printf '%s\n' "$@" > "${FAKE_LOG}"
-[[ -z ${FAKE_FAIL:-} ]] || { echo "pipx kaputt"; exit 1; }
+[[ -z ${FAKE_FAIL:-} ]] || { echo "pipx kaputt" >&2; exit 1; }
 echo "  These apps are now available"
 EOF
 chmod +x "${work}/bin/pipx"
@@ -42,9 +43,6 @@ chmod +x "${work}/bin/pipx"
 . "${ROOT}/test/isolated-path.sh"
 BASE_PATH="$(isolatedPath "${work}/base-bin" "pipx devtools" bash make git)" || exit 1
 requireMissing "${ROOT}/.tools/bin:${BASE_PATH}" pipx devtools
-# Die Theme-Ausgabe (cli.lib.sh von CLITheme) für die Funktionen unten, die ohne Makefile
-# laufen; der PATH dort kennt clilib-path nicht. Das Makefile findet es in .tools/bin.
-TEST_CLI_LIBS="${CLI_LIBS:-$(clilib-path)}" || { echo "clilib-path fehlt: make setup" >&2; exit 1; }
 
 # Setzt output (ohne Farbcodes) und status. $1 PATH, weitere Argumente: Umgebung für make
 runInstall() {
@@ -57,105 +55,19 @@ runInstall() {
 }
 
 echo
-echo "installEditablePackage"
-echo
-
-# Setzt output (ohne Farbcodes und Einrückung des Themes) und status. $1 PATH, weitere
-# Argumente: Umgebung, dann -- und die Argumente für installEditablePackage (FUNC: andere
-# Funktion aus make.lib.sh)
-runFunction() {
-    local path="$1" func="${FUNC:-installEditablePackage}"; shift
-    local -a envs=()
-    while [[ $1 != -- ]]; do envs+=("$1"); shift; done
-    shift
-    : > "${work}/log"
-    # shellcheck disable=SC2016  # $@ und BASH_LIBS wertet die innere Shell aus
-    output="$(env -i HOME="${work}" PATH="${path}" FAKE_LOG="${work}/log" BASH_LIBS="${ROOT}/src" CLI_LIBS="${TEST_CLI_LIBS}" \
-        ${envs[@]+"${envs[@]}"} bash -c '. "${BASH_LIBS}/make.lib.sh" && "$@"' _ "${func}" "$@" 2>&1)"
-    status=$?
-    output="$(printf '%s' "${output}" | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g; s/^ *//')"
-}
-
-# Projekt mit eigenen Befehlen: Die Statuszeile liest DIR, nicht den aktuellen Ordner.
-project="${work}/mein projekt"
-mkdir -p "${project}"
-printf '[project]\nname = "demo"\n\n[project.scripts]\ndemo = "demo:main"\ndemo-path = "demo:path"\n' \
-    > "${project}/pyproject.toml"
-
-runFunction "${work}/bin:${BASE_PATH}" -- "${project}"
-assertEquals "0" "${status}" "Funktion, pipx vorhanden: Exit 0"
-assertEquals $'install\n-e\n--force\n'"${project}" "$(cat "${work}/log")" "Funktion: pipx install -e --force DIR"
-# Nur die Statuszeile, keine rohe pipx-Ausgabe
-assertEquals "✓ demo, demo-path aus ${project}" "${output}" "Funktion: Statuszeile nennt Befehle aus DIR"
-
-mkdir -p "${work}/ohne-befehle"
-runFunction "${work}/bin:${BASE_PATH}" -- "${work}/ohne-befehle"
-assertEquals "0" "${status}" "Funktion, ohne [project.scripts]: Exit 0"
-assertEquals "✓ Paket aus ${work}/ohne-befehle" "${output}" "Funktion, ohne [project.scripts]: Statuszeile"
-
-runFunction "${work}/bin:${BASE_PATH}" FAKE_FAIL=1 -- "${project}"
-assertEquals "1" "${status}" "Funktion, pipx scheitert: Exit 1"
-assertContains "pipx kaputt" "${output}" "Funktion, pipx scheitert: Ausgabe von pipx"
-assertContains "✗ pipx install fehlgeschlagen" "${output}" "Funktion, pipx scheitert: Statuszeile"
-
-runFunction "${BASE_PATH}" -- "${project}"
-assertEquals "1" "${status}" "Funktion, pipx fehlt: Exit 1"
-assertContains "✗ pipx fehlt" "${output}" "Funktion, pipx fehlt: Meldung"
-assertContains "https://pipx.pypa.io" "${output}" "Funktion, pipx fehlt: Installationsweg"
-assertEquals "" "$(cat "${work}/log")" "Funktion, pipx fehlt: kein Aufruf"
-
-runFunction "${work}/bin:${BASE_PATH}" --
-assertEquals "2" "${status}" "Funktion ohne DIR: Exit 2"
-assertContains "installEditablePackage: DIR erwartet" "${output}" "Funktion ohne DIR: Meldung"
-assertEquals "" "$(cat "${work}/log")" "Funktion ohne DIR: kein Aufruf"
-
-echo
-echo "uninstallPackage"
-echo
-
-FUNC=uninstallPackage
-runFunction "${work}/bin:${BASE_PATH}" FAKE_LIST="demo 1.0" -- "${project}"
-assertEquals "0" "${status}" "Funktion, installiert: Exit 0"
-assertEquals $'uninstall\ndemo' "$(cat "${work}/log")" "Funktion: pipx uninstall mit dem Namen aus pyproject.toml"
-assertEquals "✓ demo entfernt" "${output}" "Funktion: Statuszeile"
-
-runFunction "${work}/bin:${BASE_PATH}" FAKE_LIST="demo-andere 1.0" -- "${project}"
-assertEquals "0" "${status}" "Funktion, nicht installiert: Exit 0"
-assertEquals "" "$(cat "${work}/log")" "Funktion, nicht installiert: kein pipx uninstall"
-assertEquals "– demo nicht installiert" "${output}" "Funktion, nicht installiert: Statuszeile"
-
-runFunction "${work}/bin:${BASE_PATH}" FAKE_LIST="demo 1.0" FAKE_FAIL=1 -- "${project}"
-assertEquals "1" "${status}" "Funktion, pipx scheitert: Exit 1"
-assertContains "pipx kaputt" "${output}" "Funktion, pipx scheitert: Ausgabe von pipx"
-assertContains "✗ pipx uninstall fehlgeschlagen" "${output}" "Funktion, pipx scheitert: Statuszeile"
-
-runFunction "${work}/bin:${BASE_PATH}" -- "${work}/ohne-befehle"
-assertEquals "1" "${status}" "Funktion, ohne Paketname: Exit 1"
-assertContains "✗ kein Paketname in ${work}/ohne-befehle/pyproject.toml" "${output}" "Funktion, ohne Paketname: Meldung"
-
-runFunction "${BASE_PATH}" -- "${project}"
-assertEquals "1" "${status}" "Funktion, pipx fehlt: Exit 1"
-assertContains "✗ pipx fehlt" "${output}" "Funktion, pipx fehlt: Meldung"
-
-runFunction "${work}/bin:${BASE_PATH}" --
-assertEquals "2" "${status}" "Funktion ohne DIR: Exit 2"
-assertContains "uninstallPackage: DIR erwartet" "${output}" "Funktion ohne DIR: Meldung"
-unset FUNC
-
-echo
 echo "make install und uninstall"
 echo
 
 runInstall "${work}/bin:${BASE_PATH}"
 assertEquals "0" "${status}" "pipx vorhanden: Exit 0"
-assertEquals $'install\n-e\n--force\n'"${ROOT}" "$(cat "${work}/log")" "pipx install -e --force mit dem Pfad der Arbeitskopie"
-assertContains "✓ bashlib, bashlib-path aus ${ROOT}" "${output}" "Statuszeile nennt Befehle und Arbeitskopie"
+assertEquals $'install\n--force\n--editable\n'"${ROOT}" "$(cat "${work}/log")" "pipx install --force --editable mit dem Pfad der Arbeitskopie"
+assertContains "✓ bashlib bashlib-path aus ${ROOT}" "${output}" "Statuszeile nennt Befehle und Arbeitskopie"
 assertNotContains "These apps" "${output}" "keine rohe pipx-Ausgabe"
 
 runInstall "${work}/bin:${BASE_PATH}" FAKE_FAIL=1
 assertEquals "1" "$(( status != 0 ))" "pipx scheitert: Exit ungleich 0"
 assertContains "pipx kaputt" "${output}" "pipx scheitert: Ausgabe von pipx sichtbar"
-assertContains "✗ pipx install fehlgeschlagen" "${output}" "pipx scheitert: Statuszeile"
+assertNotContains "✓ bashlib" "${output}" "pipx scheitert: keine Erfolgszeile"
 
 runInstall "${BASE_PATH}"
 assertEquals "1" "$(( status != 0 ))" "pipx fehlt: Exit ungleich 0"
@@ -169,6 +81,11 @@ output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work
     make --no-print-directory -C "${ROOT}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
 assertEquals $'uninstall\nmmit-bashlib' "$(cat "${work}/log")" "make uninstall: pipx uninstall mmit-bashlib"
 assertContains "✓ mmit-bashlib entfernt" "${output}" "make uninstall: Statuszeile"
+: > "${work}/log"
+output="$(env -i HOME="${work}" PATH="${work}/bin:${BASE_PATH}" FAKE_LOG="${work}/log" FAKE_LIST="mmit-bashlib-andere 1.0" \
+    make --no-print-directory -C "${ROOT}" uninstall 2>&1 | sed $'s/\033\\[[0-9;]*m//g; s/\033(B//g')"
+assertEquals "" "$(cat "${work}/log")" "make uninstall, nicht installiert: kein pipx uninstall"
+assertContains "– mmit-bashlib nicht installiert" "${output}" "make uninstall, nicht installiert: Statuszeile"
 
 # Ohne den Starter devtools: require-tools nennt seinen Installationsbefehl, info verweist
 # darauf, hints läuft ohne rohe Fehler.

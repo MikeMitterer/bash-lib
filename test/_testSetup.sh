@@ -237,9 +237,10 @@ echo
 runMake install "${work}/pipx-bin:${work}/theme-bin:${BASE_PATH}"
 assertEquals "0" "${status}" "install: Exit 0"
 assertEquals "yes" "$([[ -f ${work}/config/clitheme/classic.theme ]] && echo yes)" "install: clitheme install legt classic an"
-assertContains "✓ CLI-Themes in ${work}/config/clitheme" "${output}" "install: Statuszeile nennt den Ordner"
+assertContains "${work}/config/clitheme/classic.theme" "${output}" "install: clitheme install nennt die Theme-Dateien"
 
-# clitheme vorhanden, install scheitert: Ausgabe und Hinweis auf stderr, make install endet mit 0
+# clitheme install scheitert: dessen Meldung steht da, make install scheitert mit (CLITheme ist
+# Voraussetzung, install ist erst mit den Themes vollständig)
 mkdir -p "${work}/broken-bin"
 cat > "${work}/broken-bin/clitheme" <<'EOF'
 #!/bin/sh
@@ -248,8 +249,7 @@ exit 1
 EOF
 chmod +x "${work}/broken-bin/clitheme"
 runMake install "${work}/pipx-bin:${work}/broken-bin:${BASE_PATH}"
-assertEquals "0" "${status}" "clitheme install scheitert: Exit 0"
-assertContains "Theme-Ordner nicht beschreibbar" "${output}" "clitheme install scheitert: Ausgabe von clitheme"
-assertContains "✗ clitheme install fehlgeschlagen" "${output}" "clitheme install scheitert: Statuszeile"
+assertEquals "1" "$(( status != 0 ))" "clitheme install scheitert: Exit ungleich 0"
+assertContains "Theme-Ordner nicht beschreibbar" "${output}" "clitheme install scheitert: Meldung von clitheme"
 
 finishTests

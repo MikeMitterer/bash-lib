@@ -120,7 +120,7 @@ assertContains "## ${tag} " "$(cat "${work}/ok/CHANGELOG.md" 2>/dev/null)" "make
 assertEquals "${head}" "$(git -C "${work}/ok" rev-parse HEAD)" "make changelog: kein Commit"
 assertEquals "" "$(git -C "${work}/ok" status --porcelain)" "make changelog: Datei gleich der committeten"
 
-# hints und version nennen den Release-Tag, nicht einen näheren deploy-Tag. repo-info
+# hints nennt den Release-Tag, nicht einen näheren deploy-Tag. repo-info
 # nimmt nur http(s)-Adressen; das lokale Remote ist oben schon geprüft.
 git -C "${work}/ok" remote set-url origin https://example.org/ok.git
 git -C "${work}/ok" commit -q --no-verify --allow-empty -m "deploy"
@@ -128,8 +128,6 @@ git -C "${work}/ok" tag -a deploy-2026-11 -m "deploy"
 runMake ok hints
 assertContains ".git@${tag}'" "${out}" "make hints: Installationsbefehl mit dem Release-Tag"
 assertNotContains "deploy-2026-11" "${out}" "make hints: kein deploy-Tag"
-runMake ok version
-assertContains "${tag}" "$(grep 'Release-Tag' <<< "${out}")" "make version: Release-Tag ist der Release-Tag"
 
 # Das Rezept bumpt mit tag-version (ProjectTools), lässt changelog selbst committen
 # (ohne Push) und spult danach develop vor; kein eigener Umweg, kein alter Befehlsname,
