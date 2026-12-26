@@ -27,7 +27,9 @@ readonly CLITHEME_INSTALL="pipx install git+https://github.com/MikeMitterer/pyth
 if [[ -z "${__CLITHEME_CLI_LIB__:-}" ]]; then
     # clilib-path ist ein Bash-Skript: ohne BASH_ENV, denn lädt BASH_ENV eine Datei, die hierher
     # führt (etwa im Makefile), käme jede Bash wieder hierher und startete clilib-path erneut.
-    CLI_LIBS="${CLI_LIBS:-$(BASH_ENV='' clilib-path 2>/dev/null)}"
+    # `|| true`: Fehlt clilib-path, beendete set -e des einbindenden Skripts es sonst schon hier,
+    # vor der Meldung.
+    CLI_LIBS="${CLI_LIBS:-$(BASH_ENV='' clilib-path 2>/dev/null || true)}"
     if [[ -z "${CLI_LIBS}" || ! -r "${CLI_LIBS}/cli.lib.sh" ]]; then
         printf '  ✗ CLITheme fehlt: keine cli.lib.sh unter CLI_LIBS oder clilib-path\n       %s\n' \
             "${CLITHEME_INSTALL}" >&2
