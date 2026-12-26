@@ -81,12 +81,16 @@ trap 'command rm -rf -- "${work}"' EXIT
 noCliTheme="$(isolatedPath "${work}/bin" "clilib-path" bash)"
 requireMissing "${noCliTheme}" clilib-path
 expected="  ✗ CLITheme fehlt: keine cli.lib.sh unter CLI_LIBS oder clilib-path"$'\n'"       pipx install git+https://github.com/MikeMitterer/python-clitheme.git"
-for lib in clitheme.lib.sh tools.lib.sh apps.lib.sh; do
-    rc=0
-    # shellcheck disable=SC2016  # der Ausdruck läuft erst in der inneren Bash
-    err="$(env -u CLI_LIBS PATH="${noCliTheme}" BASH_LIBS="${ROOT}/src" bash -c '. "${BASH_LIBS}/$1"; echo weiter' _ "${lib}" 2>&1)" || rc=$?
-    assertEquals "1" "${rc}" "${lib} ohne CLITheme: Exit 1"
-    assertEquals "${expected}" "${err}" "${lib} ohne CLITheme: eine Meldung mit Installationsbefehl, Skript endet"
+# Mit set -e darf schon die Suche nach clilib-path das Skript nicht stumm beenden
+for options in "set +e" "set -euo pipefail"; do
+    for lib in clitheme.lib.sh tools.lib.sh apps.lib.sh; do
+        rc=0
+        # Nur stderr: Liefe das Skript weiter, endete es mit Exit 0
+        # shellcheck disable=SC2016  # der Ausdruck läuft erst in der inneren Bash
+        err="$(env -u CLI_LIBS PATH="${noCliTheme}" BASH_LIBS="${ROOT}/src" bash -c "${options}"'; . "${BASH_LIBS}/$1"; exit 0' _ "${lib}" 2>&1 >/dev/null)" || rc=$?
+        assertEquals "1" "${rc}" "${lib} ohne CLITheme (${options}): Exit 1"
+        assertEquals "${expected}" "${err}" "${lib} ohne CLITheme (${options}): eine Meldung mit Installationsbefehl auf stderr"
+    done
 done
 
 echo
