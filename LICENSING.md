@@ -1,52 +1,59 @@
 # BashLib licensing and provider
 
 Copyright © 2019–2026 Michael Mitterer.
-Licensed under the **European Union Public Licence, version 1.2 only**
-(SPDX: `EUPL-1.2`).
+Licensed under the **Apache License, Version 2.0** (SPDX: `Apache-2.0`).
 
 Author and copyright holder: **Michael Mitterer**.
 Provider and licensor: **MangoLila GmbH**, Dorfstraße 112, 6363 Westendorf, Austria.
 Contact: **office@MangoLila.at**.
 
-MangoLila GmbH licenses BashLib under the EUPL 1.2. Michael Mitterer retains
-authorship and copyright.
+MangoLila GmbH licenses BashLib under the Apache License 2.0.
+Michael Mitterer retains authorship and copyright.
 
-## License texts and source
+## License text and source
 
-- [LICENSE](LICENSE): unmodified official English EUPL 1.2 text.
-- [LICENSE.de.txt](LICENSE.de.txt): unmodified official German EUPL 1.2 text.
+- [LICENSE](LICENSE): unmodified official text of the Apache License 2.0. It
+  exists in English only.
+- Original text: [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0).
+- Source: the repository <https://github.com/MikeMitterer/bash-lib>.
 
-The official language versions have equal legal value under Article 13.
-Original texts: [European Commission EUPL collection](https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12).
-The source is the repository <https://github.com/MikeMitterer/bash-lib>.
+## Earlier versions
+
+The Apache License 2.0 applies from version 0.21.1 on. Versions up to and
+including 0.21.0 were released under the European Union Public Licence,
+version 1.2 only (SPDX: `EUPL-1.2`), and remain under it.
 
 ## Use, changes and redistribution
 
 Personal and commercial use, modifications, redistribution, sale and hosting
-are permitted under the EUPL without an additional paid license. This includes
-offering a modified version under another product name, subject to the license
-conditions. The EUPL does not grant general rights to the licensor's trademarks.
+are permitted without an additional paid license. This includes offering a
+modified version under another product name or as a closed-source product,
+subject to the license conditions.
 
-Keep the required copyright, attribution and license notices, identify changes
-and their dates, and meet the source-code and copyleft requirements when
-distributing or communicating the software, including covered network services.
-Article 5 includes a compatibility provision for certain combined derivative
-works. The full EUPL text governs these requirements.
+Anyone who redistributes BashLib or a modified version must include a copy of
+the license, keep the copyright, patent, trademark and attribution notices, and
+mark modified files as changed (Section 4). Publishing your own source code is
+not required, and running BashLib as a network service alone triggers none of
+these conditions.
 
-## MangoLila's declaration for consumers
+Section 3 grants a patent license from the contributors. This patent license
+ends for anyone who files a lawsuit claiming that BashLib infringes a patent.
+Section 6 grants no rights to names or trademarks. The full license text
+governs.
 
-BashLib is provided free of charge. MangoLila GmbH asks for neither payment
-nor personal data in return.
+## Provider's declaration for consumers
 
-The warranty and liability exclusions in Articles 7 and 8 of the EUPL 1.2 also
+BashLib is provided free of charge. MangoLila GmbH asks for neither payment nor
+personal data in return.
+
+The warranty and liability exclusions in Sections 7 and 8 of the license also
 apply in dealings with consumers, to the extent permitted by law. Mandatory
 statutory rights remain unaffected. In particular:
 
 - Liability for intent and gross negligence and for personal injury is not
   excluded or limited (§ 6 (1) no. 9 of the Austrian Consumer Protection Act,
   KSchG).
-- Liability under the Austrian Product Liability Act (PHG) remains unaffected;
-  Article 8 of the EUPL also preserves it.
+- Liability under the Austrian Product Liability Act (PHG) remains unaffected.
 - Statutory warranty rights that cannot be excluded in advance remain
   unaffected (§ 9 KSchG).
 
@@ -60,20 +67,19 @@ MangoLila GmbH does not provide an additional voluntary guarantee.
 
 This declaration is made by MangoLila GmbH on its own behalf and responsibility.
 It imposes no additional obligations on the author, other contributors or
-redistributors and does not restrict any rights granted by the EUPL.
+redistributors and does not restrict any rights granted by the license.
 
 **Deutsche Fassung der Erklärung:** BashLib wird unentgeltlich
 bereitgestellt. MangoLila GmbH verlangt dafür weder eine Zahlung noch
 personenbezogene Daten.
 
-Die Gewährleistungs- und Haftungsausschlüsse der Artikel 7 und 8 der EUPL 1.2
+Die Gewährleistungs- und Haftungsausschlüsse der Abschnitte 7 und 8 der Lizenz
 gelten auch gegenüber Verbrauchern, soweit das Gesetz es zulässt. Zwingende
 gesetzliche Rechte bleiben unberührt. Insbesondere gilt:
 
 - Die Haftung für Vorsatz und grobe Fahrlässigkeit sowie für Personenschäden
   wird weder ausgeschlossen noch eingeschränkt (§ 6 Abs. 1 Z 9 KSchG).
-- Die Haftung nach dem Produkthaftungsgesetz (PHG) bleibt unberührt; auch
-  Artikel 8 der EUPL nimmt sie aus.
+- Die Haftung nach dem Produkthaftungsgesetz (PHG) bleibt unberührt.
 - Gesetzliche Gewährleistungsrechte, die vor Kenntnis des Mangels nicht
   ausgeschlossen werden können, bleiben unberührt (§ 9 KSchG).
 
@@ -88,9 +94,5 @@ Eine zusätzliche freiwillige Garantie übernimmt MangoLila GmbH nicht.
 
 Diese Erklärung gibt MangoLila GmbH im eigenen Namen und auf eigene
 Verantwortung ab. Sie begründet keine zusätzlichen Pflichten des Urhebers,
-anderer Mitwirkender oder Weiterverbreiter und schränkt die durch die EUPL
+anderer Mitwirkender oder Weiterverbreiter und schränkt die durch die Lizenz
 eingeräumten Rechte nicht ein.
-
-Article 15 of the EUPL points to Austrian law for MangoLila GmbH as an Austrian
-licensor. Mandatory consumer protections and statutory jurisdiction rules
-remain unaffected; no exclusive consumer jurisdiction is imposed here.
