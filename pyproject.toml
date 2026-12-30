@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mmit-bashlib"
-version = "0.21.0"
+version = "0.21.1"
 description = "Bash-Bibliotheken für eigene Skripte: Ausgabe, Farben, Werkzeuge, Versionen, Docker"
 readme = "README.md"
 license = "Apache-2.0"
