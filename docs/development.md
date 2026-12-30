@@ -231,6 +231,12 @@ make tag-patch    # bzw. tag-minor, tag-major; MSG="…" setzt die Tag-Message
 git push --follow-tags origin master
 ```
 
+**Danach den neuen Tag in die Installationsbeispiele eintragen,** in `README.md`
+(„As a pip package“) und `README.de.md` („Als pip-Paket“), committen und
+pushen. Das geht erst nach dem Release, weil der Tag Datum und Commit enthält.
+`make docs-check` meldet den alten Tag 3 Tage lang als Hinweis, danach als
+Problem: Dann scheitern auch `make test` und jeder Commit am pre-commit-Hook.
+
 Jedes `tag-*`-Target hebt die Version und setzt den Tag `vX.Y.Z+YYMMDD.HHMM.hash`
 mit `tag-version` (ProjectTools), committet `CHANGELOG.md`
 (`changelog --commit`) und spult danach `develop` mit
