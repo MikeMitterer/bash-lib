@@ -2,6 +2,18 @@
 
 Aus Release-Tags und Conventional Commits erzeugt.
 
+## v0.21.1+261230.1958.01856 — 2026-12-30
+
+BashLib steht ab dieser Version unter Apache 2.0 statt EUPL 1.2 (T-100). Skripte mit set -e zeigen ohne CLITheme die Fehlermeldung, statt stumm abzubrechen (T-99).
+
+### Fehlerkorrekturen
+
+- Meldung „CLITheme fehlt“ kommt auch bei Skripten mit set -e (T-99) (`1f969c4`)
+
+### Dokumentation
+
+- BashLib steht ab 0.21.1 unter Apache 2.0 statt EUPL 1.2 (T-100) (`3b5c2cf`)
+
 ## v0.21.0+261128.1332.05ce66 — 2026-11-28
 
 make install und make uninstall rufen pipx mit --quiet auf: Meldungen von pipx nur noch im Fehlerfall (T-98).
