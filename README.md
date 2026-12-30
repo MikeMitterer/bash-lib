@@ -242,20 +242,23 @@ Tests and the workflow for changes to BashLib are described in
 Copyright © 2019–2026 Michael Mitterer. **MangoLila GmbH** is the provider and
 licensor.
 
-BashLib is licensed under the **[EUPL 1.2](LICENSE)**, version 1.2 only. It
-permits personal and commercial use, changes, redistribution, sale and hosting
+BashLib is licensed under the **[Apache License 2.0](LICENSE)**. It permits
+personal and commercial use, changes, redistribution, sale and hosting
 without a paid license.
 
-If you redistribute BashLib or a changed version, or offer it as a network
-service, keep the copyright and license notices, mark your changes and provide
-the corresponding source under the license's copyleft rules.
+If you redistribute BashLib or a changed version, include the license, keep
+the copyright and attribution notices, and mark the files you changed. You do
+not have to publish your source code. The license grants no rights to names or
+trademarks.
 
-The warranty and liability exclusions in EUPL Articles 7 and 8 also apply to
-consumers, as far as the law permits. Mandatory rights remain unaffected,
-including liability for intent, gross negligence, personal injury and product
-liability. No additional guarantee is given.
+The warranty and liability exclusions in Sections 7 and 8 of the license also
+apply to consumers, as far as the law permits. Mandatory rights remain
+unaffected, including liability for intent, gross negligence, personal injury
+and product liability. No additional guarantee is given.
+
+Versions before 0.21.1 remain under [EUPL 1.2](LICENSING.md).
 
 Contact: **office@MangoLila.at**.
 
-Details: [LICENSE](LICENSE) · [German license text](LICENSE.de.txt) ·
+Details: [LICENSE](LICENSE) ·
 [Provider and consumer declaration](LICENSING.md)
