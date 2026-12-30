@@ -79,13 +79,13 @@ Tools that should bring BashLib along depend on it as a Python package, for
 example in their `pyproject.toml`:
 
 ```toml
-dependencies = ["mmit-bashlib @ git+https://github.com/MikeMitterer/bash-lib.git@v0.1.0"]
+dependencies = ["mmit-bashlib @ git+https://github.com/MikeMitterer/bash-lib.git@v0.21.1+261230.1958.01856"]
 ```
 
 A direct install works as well:
 
 ```bash
-pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@v0.1.0'
+pipx install 'git+https://github.com/MikeMitterer/bash-lib.git@v0.21.1+261230.1958.01856'
 export BASH_LIBS="$(bashlib-path)"
 ```
 
